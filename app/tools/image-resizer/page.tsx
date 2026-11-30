@@ -339,10 +339,10 @@ export default function ImageResizerPage() {
 
                   <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <span style={{ fontSize: "13px", fontWeight: 700, color: "#818cf8" }}>
+                      <span className="tool-accent-title" style={{ fontSize: "13px", fontWeight: 700 }}>
                         {t("imageResizer.resized")}
                       </span>
-                      <span style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px", background: "rgba(99,102,241,0.15)", color: "#a5b4fc" }}>
+                      <span className="resizer-pill-badge" style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px" }}>
                         {targetWidth} × {targetHeight} px
                       </span>
                     </div>
@@ -365,7 +365,7 @@ export default function ImageResizerPage() {
                         {t("imageResizer.sizeLabel")}: <strong style={{ color: "var(--text-primary)" }}>{formatBytes(resizedSize)}</strong>
                       </span>
                       {origSize > 0 && resizedSize > 0 && (
-                        <span style={{ fontWeight: 700, color: resizedSize < origSize ? "#34d399" : "#fbbf24" }}>
+                        <span className={resizedSize < origSize ? "size-delta-good" : "size-delta-warn"} style={{ fontWeight: 700 }}>
                           {resizedSize < origSize ? `-${Math.round((1 - resizedSize / origSize) * 100)}%` : `+${Math.round((resizedSize / origSize - 1) * 100)}%`}
                         </span>
                       )}
@@ -433,11 +433,15 @@ export default function ImageResizerPage() {
                       {t("imageResizer.dimensions")}
                     </label>
                     <button
-                      onClick={() => setLockAspect(!lockAspect)}
+                      onClick={() => {
+                        const nextLock = !lockAspect;
+                        setLockAspect(nextLock);
+                        if (nextLock && origWidth > 0 && origHeight > 0 && targetWidth > 0) {
+                          setTargetHeight(Math.max(1, Math.round(targetWidth * (origHeight / origWidth))));
+                        }
+                      }}
+                      className={`resizer-lock-btn ${lockAspect ? "is-locked" : ""}`}
                       style={{
-                        background: lockAspect ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.06)",
-                        border: lockAspect ? "1px solid rgba(99,102,241,0.3)" : "1px solid var(--border-subtle)",
-                        color: lockAspect ? "#818cf8" : "var(--text-muted)",
                         borderRadius: "6px",
                         padding: "4px 8px",
                         fontSize: "12px",
@@ -546,12 +550,10 @@ export default function ImageResizerPage() {
                       <button
                         key={fmt.value}
                         onClick={() => setOutputFormat(fmt.value as OutputFormat)}
+                        className={`resizer-fmt-btn ${outputFormat === fmt.value ? "is-active" : ""}`}
                         style={{
                           height: "34px",
                           borderRadius: "8px",
-                          background: outputFormat === fmt.value ? "rgba(99,102,241,0.2)" : "rgba(255,255,255,0.05)",
-                          border: outputFormat === fmt.value ? "1px solid #818cf8" : "1px solid var(--border-subtle)",
-                          color: outputFormat === fmt.value ? "#a5b4fc" : "var(--text-secondary)",
                           fontSize: "12.5px",
                           fontWeight: 700,
                           cursor: "pointer",
@@ -567,7 +569,7 @@ export default function ImageResizerPage() {
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: "var(--text-secondary)", marginBottom: "6px" }}>
                       <span style={{ fontWeight: 600 }}>{t("imageResizer.quality")}</span>
-                      <span style={{ color: "#818cf8", fontWeight: 700 }}>{quality}%</span>
+                      <span className="tool-accent-title" style={{ fontWeight: 700 }}>{quality}%</span>
                     </div>
                     <input
                       type="range"

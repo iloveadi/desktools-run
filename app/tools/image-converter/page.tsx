@@ -40,6 +40,104 @@ interface ImageItem {
   isProcessing: boolean;
 }
 
+function encodeBmpFromCanvas(canvas: HTMLCanvasElement): Blob {
+  const width = canvas.width;
+  const height = canvas.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new Blob([], { type: "image/bmp" });
+
+  const imgData = ctx.getImageData(0, 0, width, height).data;
+  const rowStride = Math.floor((24 * width + 31) / 32) * 4;
+  const pixelArraySize = rowStride * height;
+  const fileSize = 54 + pixelArraySize;
+  const buffer = new ArrayBuffer(fileSize);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // BITMAPFILEHEADER (14 bytes)
+  view.setUint8(0, 0x42); // 'B'
+  view.setUint8(1, 0x4d); // 'M'
+  view.setUint32(2, fileSize, true);
+  view.setUint32(6, 0, true);
+  view.setUint32(10, 54, true);
+
+  // BITMAPINFOHEADER (40 bytes)
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true); // positive = bottom-up
+  view.setUint16(26, 1, true); // planes
+  view.setUint16(28, 24, true); // 24-bit BGR
+  view.setUint32(30, 0, true); // BI_RGB
+  view.setUint32(34, pixelArraySize, true);
+  view.setInt32(38, 2835, true);
+  view.setInt32(42, 2835, true);
+  view.setUint32(46, 0, true);
+  view.setUint32(50, 0, true);
+
+  for (let y = 0; y < height; y++) {
+    const srcY = height - 1 - y;
+    const rowOffset = 54 + y * rowStride;
+    for (let x = 0; x < width; x++) {
+      const idx = (srcY * width + x) * 4;
+      const dst = rowOffset + x * 3;
+      bytes[dst] = imgData[idx + 2];     // B
+      bytes[dst + 1] = imgData[idx + 1]; // G
+      bytes[dst + 2] = imgData[idx];     // R
+    }
+  }
+
+  return new Blob([buffer], { type: "image/bmp" });
+}
+
+async function encodeIcoFromImage(img: HTMLImageElement, bg: string): Promise<Blob> {
+  const size = 256;
+  const icoCanvas = document.createElement("canvas");
+  icoCanvas.width = size;
+  icoCanvas.height = size;
+  const ctx = icoCanvas.getContext("2d");
+  if (!ctx) return new Blob([], { type: "image/x-icon" });
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  if (bg !== "transparent") {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+  const drawW = Math.round(img.naturalWidth * scale);
+  const drawH = Math.round(img.naturalHeight * scale);
+  const offsetX = Math.floor((size - drawW) / 2);
+  const offsetY = Math.floor((size - drawH) / 2);
+  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+  const pngBlob = await new Promise<Blob | null>((res) => icoCanvas.toBlob(res, "image/png"));
+  if (!pngBlob) return new Blob([], { type: "image/x-icon" });
+
+  const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+  const icoBuffer = new ArrayBuffer(22 + pngBytes.length);
+  const dv = new DataView(icoBuffer);
+
+  // ICONDIR (6 bytes)
+  dv.setUint16(0, 0, true); // reserved
+  dv.setUint16(2, 1, true); // type 1 = ICO
+  dv.setUint16(4, 1, true); // 1 image
+
+  // ICONDIRENTRY (16 bytes)
+  dv.setUint8(6, 0); // width 0 = 256px
+  dv.setUint8(7, 0); // height 0 = 256px
+  dv.setUint8(8, 0); // colorCount
+  dv.setUint8(9, 0); // reserved
+  dv.setUint16(10, 1, true); // planes
+  dv.setUint16(12, 32, true); // bpp
+  dv.setUint32(14, pngBytes.length, true); // bytesInRes
+  dv.setUint32(18, 22, true); // imageOffset
+
+  new Uint8Array(icoBuffer, 22).set(pngBytes);
+  return new Blob([icoBuffer], { type: "image/x-icon" });
+}
+
 export default function ImageConverterPage() {
   const { t, locale } = useLocale();
 
@@ -49,6 +147,9 @@ export default function ImageConverterPage() {
   const [bgColor, setBgColor] = useState<string>("#ffffff");
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const itemsRef = useRef<ImageItem[]>([]);
+  itemsRef.current = items;
+  const convertRunIdRef = useRef<number>(0);
 
   const getMimeType = (format: TargetFormat): string => {
     switch (format) {
@@ -84,69 +185,60 @@ export default function ImageConverterPage() {
     }
   };
 
-  const handleFiles = useCallback((files: FileList | File[]) => {
-    const validFiles = Array.from(files).filter((file) => file.type.startsWith("image/"));
-    if (validFiles.length === 0) return;
-
-    validFiles.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const src = e.target?.result as string;
-        const img = new Image();
-        img.onload = () => {
-          const newItem: ImageItem = {
-            id: Math.random().toString(36).substring(2, 9),
-            file,
-            src,
-            width: img.naturalWidth,
-            height: img.naturalHeight,
-            origSize: file.size,
-            convertedBlob: null,
-            convertedUrl: "",
-            convertedSize: 0,
-            isProcessing: false,
-          };
-          setItems((prev) => [...prev, newItem]);
-        };
-        img.src = src;
-      };
-      reader.readAsDataURL(file);
-    });
-  }, []);
-
   const convertItem = useCallback(
     (item: ImageItem, format: TargetFormat, q: number, bg: string): Promise<Partial<ImageItem>> => {
       return new Promise((resolve) => {
         const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let renderWidth = img.naturalWidth;
-          let renderHeight = img.naturalHeight;
-
-          // ICO format is usually 32x32 or max 256x256
-          if (format === "ICO") {
-            if (renderWidth > 256 || renderHeight > 256) {
-              const maxDim = Math.max(renderWidth, renderHeight);
-              renderWidth = Math.round((renderWidth / maxDim) * 256);
-              renderHeight = Math.round((renderHeight / maxDim) * 256);
+        img.onerror = () => resolve({ isProcessing: false });
+        img.onload = async () => {
+          try {
+            if (format === "ICO") {
+              const blob = await encodeIcoFromImage(img, bg);
+              const url = URL.createObjectURL(blob);
+              resolve({
+                convertedBlob: blob,
+                convertedUrl: url,
+                convertedSize: blob.size,
+                isProcessing: false,
+              });
+              return;
             }
-          }
 
-          canvas.width = renderWidth;
-          canvas.height = renderHeight;
-          const ctx = canvas.getContext("2d");
+            const canvas = document.createElement("canvas");
+            const renderWidth = img.naturalWidth;
+            const renderHeight = img.naturalHeight;
 
-          if (ctx) {
+            canvas.width = renderWidth;
+            canvas.height = renderHeight;
+            const ctx = canvas.getContext("2d");
+
+            if (!ctx) {
+              resolve({ isProcessing: false });
+              return;
+            }
+
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = "high";
 
-            // If target is JPG or background is requested, fill background
-            if (format === "JPG" || (bg !== "transparent" && format !== "PNG")) {
-              ctx.fillStyle = bg;
+            // JPG and 24-bit BMP do not support alpha transparency; fill background
+            if (format === "JPG" || format === "BMP" || (bg !== "transparent" && format !== "PNG")) {
+              ctx.fillStyle = bg === "transparent" ? "#ffffff" : bg;
               ctx.fillRect(0, 0, renderWidth, renderHeight);
             }
 
             ctx.drawImage(img, 0, 0, renderWidth, renderHeight);
+
+            if (format === "BMP") {
+              const blob = encodeBmpFromCanvas(canvas);
+              const url = URL.createObjectURL(blob);
+              resolve({
+                convertedBlob: blob,
+                convertedUrl: url,
+                convertedSize: blob.size,
+                isProcessing: false,
+              });
+              return;
+            }
 
             const mime = getMimeType(format);
             const qualityVal = format === "PNG" ? 1 : q / 100;
@@ -168,7 +260,7 @@ export default function ImageConverterPage() {
               mime,
               qualityVal
             );
-          } else {
+          } catch {
             resolve({ isProcessing: false });
           }
         };
@@ -178,22 +270,67 @@ export default function ImageConverterPage() {
     []
   );
 
-  useEffect(() => {
-    if (items.length === 0) return;
+  const handleFiles = useCallback(
+    (files: FileList | File[]) => {
+      const validFiles = Array.from(files).filter((file) => file.type.startsWith("image/"));
+      if (validFiles.length === 0) return;
 
-    items.forEach((item) => {
-      setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, isProcessing: true } : i))
-      );
-
-      convertItem(item, targetFormat, quality, bgColor).then((result) => {
-        setItems((prev) =>
-          prev.map((i) => (i.id === item.id ? { ...i, ...result } : i))
-        );
+      validFiles.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const src = e.target?.result as string;
+          const img = new Image();
+          img.onload = () => {
+            const newItem: ImageItem = {
+              id: Math.random().toString(36).substring(2, 9),
+              file,
+              src,
+              width: img.naturalWidth,
+              height: img.naturalHeight,
+              origSize: file.size,
+              convertedBlob: null,
+              convertedUrl: "",
+              convertedSize: 0,
+              isProcessing: true,
+            };
+            setItems((prev) => [...prev, newItem]);
+            convertItem(newItem, targetFormat, quality, bgColor).then((result) => {
+              setItems((prev) =>
+                prev.map((i) => (i.id === newItem.id ? { ...i, ...result } : i))
+              );
+            });
+          };
+          img.src = src;
+        };
+        reader.readAsDataURL(file);
       });
+    },
+    [bgColor, convertItem, quality, targetFormat]
+  );
+
+  useEffect(() => {
+    const snapshot = itemsRef.current;
+    if (snapshot.length === 0) return;
+
+    const runId = ++convertRunIdRef.current;
+    setItems((prev) => prev.map((i) => ({ ...i, isProcessing: true })));
+
+    Promise.all(
+      snapshot.map(async (item) => ({
+        id: item.id,
+        result: await convertItem(item, targetFormat, quality, bgColor),
+      }))
+    ).then((updates) => {
+      if (convertRunIdRef.current !== runId) return;
+      const updateMap = new Map(updates.map((u) => [u.id, u.result]));
+      setItems((prev) =>
+        prev.map((i) => {
+          const res = updateMap.get(i.id);
+          return res ? { ...i, ...res } : { ...i, isProcessing: false };
+        })
+      );
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetFormat, quality, bgColor]);
+  }, [targetFormat, quality, bgColor, convertItem]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -549,13 +686,12 @@ export default function ImageConverterPage() {
                     >
                       <button
                         onClick={() => handleRemoveItem(item.id)}
+                        className="tool-clear-btn"
                         style={{
                           position: "absolute",
                           top: "10px",
                           right: "10px",
-                          background: "rgba(239,68,68,0.15)",
                           border: "none",
-                          color: "#f87171",
                           width: "26px",
                           height: "26px",
                           borderRadius: "50%",
@@ -564,7 +700,8 @@ export default function ImageConverterPage() {
                           alignItems: "center",
                           justifyContent: "center",
                         }}
-                        title="Remove file"
+                        title={locale === "ko" ? "파일 제거" : "Remove file"}
+                        aria-label={locale === "ko" ? "파일 제거" : "Remove file"}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -625,9 +762,9 @@ export default function ImageConverterPage() {
                           fontSize: "12px",
                         }}
                       >
-                        <span style={{ fontWeight: 600, color: "#a78bfa" }}>➔ {targetFormat}</span>
+                        <span className="img-conv-accent" style={{ fontWeight: 600 }}>➔ {targetFormat}</span>
                         {item.convertedSize > 0 ? (
-                          <span style={{ fontWeight: 700, color: item.convertedSize < item.origSize ? "#34d399" : "#fbbf24" }}>
+                          <span className={item.convertedSize < item.origSize ? "size-delta-good" : "size-delta-warn"} style={{ fontWeight: 700 }}>
                             {formatBytes(item.convertedSize)} (
                             {item.convertedSize < item.origSize
                               ? `-${Math.round((1 - item.convertedSize / item.origSize) * 100)}%`
@@ -643,13 +780,11 @@ export default function ImageConverterPage() {
                       <button
                         onClick={() => downloadSingle(item)}
                         disabled={!item.convertedUrl}
+                        className={`img-conv-single-dl ${item.convertedUrl ? "is-ready" : ""}`}
                         style={{
                           width: "100%",
                           height: "36px",
                           borderRadius: "8px",
-                          background: item.convertedUrl ? "rgba(139,92,246,0.2)" : "rgba(255,255,255,0.05)",
-                          border: item.convertedUrl ? "1px solid #a78bfa" : "1px solid var(--border-subtle)",
-                          color: item.convertedUrl ? "#c4b5fd" : "var(--text-muted)",
                           fontWeight: 700,
                           fontSize: "12.5px",
                           cursor: item.convertedUrl ? "pointer" : "not-allowed",

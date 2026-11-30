@@ -25,11 +25,13 @@ import {
   ShieldCheck,
   Eye,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ToolGuide from "@/components/common/ToolGuide";
 import { useLocale } from "@/lib/context/LocaleContext";
+import { createZip } from "@/lib/zip";
 
 type SplitMode = "all" | "range" | "visual";
 
@@ -46,7 +48,7 @@ interface PageThumbnail {
 }
 
 export default function PdfSplitPage() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfMeta, setPdfMeta] = useState<PdfMeta | null>(null);
@@ -61,6 +63,7 @@ export default function PdfSplitPage() {
   const [progressPercent, setProgressPercent] = useState<number>(0);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [uploadError, setUploadError] = useState<{ type: "encrypted" | "invalid"; message: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -103,11 +106,17 @@ export default function PdfSplitPage() {
 
   const handleFileSelect = useCallback((file: File) => {
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      alert(t("pdfSplit.alertValidPdf"));
+      setUploadError({
+        type: "invalid",
+        message: locale === "ko" ? "PDF 파일만 지원합니다." : (t("pdfSplit.alertValidPdf") || "Only PDF files are supported."),
+      });
       return;
     }
 
+    setUploadError(null);
     setPdfFile(file);
+    setSplitMode("all");
+    setPageRangeStr("1-3");
     setResultBlobs([]);
     setThumbnails([]);
     setProgressPercent(0);
@@ -118,6 +127,22 @@ export default function PdfSplitPage() {
       try {
         setIsLoadingThumbs(true);
         const buffer = e.target?.result as ArrayBuffer;
+
+        const { PDFDocument } = await import("pdf-lib");
+        const checkDoc = await PDFDocument.load(buffer.slice(0));
+        if (checkDoc.isEncrypted) {
+          setPdfFile(null);
+          setPdfMeta(null);
+          setIsLoadingThumbs(false);
+          setUploadError({
+            type: "encrypted",
+            message:
+              locale === "ko"
+                ? "암호가 설정된 PDF입니다. PDF 잠금 해제 도구로 먼저 해제해 주세요."
+                : "This PDF is password-protected. Please unlock it first using the PDF Unlock tool.",
+          });
+          return;
+        }
 
         const pdfjsLib = await import("pdfjs-dist");
         pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
@@ -161,13 +186,35 @@ export default function PdfSplitPage() {
 
         setThumbnails(thumbs);
         setIsLoadingThumbs(false);
-      } catch (err) {
-        console.error("PDF thumbnail render error:", err);
+      } catch (err: any) {
+        const msg = String(err?.message || err).toLowerCase();
         setIsLoadingThumbs(false);
+        if (err?.name === "PasswordException" || msg.includes("encrypt") || msg.includes("password")) {
+          setPdfFile(null);
+          setPdfMeta(null);
+          setUploadError({
+            type: "encrypted",
+            message:
+              locale === "ko"
+                ? "암호가 설정된 PDF입니다. PDF 잠금 해제 도구로 먼저 해제해 주세요."
+                : "This PDF is password-protected. Please unlock it first using the PDF Unlock tool.",
+          });
+        } else {
+          console.error("PDF thumbnail render error:", err);
+          setPdfFile(null);
+          setPdfMeta(null);
+          setUploadError({
+            type: "invalid",
+            message:
+              locale === "ko"
+                ? "유효한 PDF 파일이 아니거나 손상되어 열 수 없습니다."
+                : "This file is not a valid PDF or appears to be corrupted.",
+          });
+        }
       }
     };
     reader.readAsArrayBuffer(file);
-  }, [t]);
+  }, [locale, t]);
 
   const handleSplitPdf = async () => {
     if (!pdfFile || !pdfMeta) return;
@@ -308,6 +355,23 @@ export default function PdfSplitPage() {
     document.body.removeChild(link);
   };
 
+  const handleDownloadAllZip = async () => {
+    if (resultBlobs.length === 0) return;
+    const filesForZip = await Promise.all(
+      resultBlobs.map(async (res) => {
+        const resp = await fetch(res.url);
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        return { name: res.name, buffer: buf };
+      })
+    );
+    const zipBytes = createZip(filesForZip);
+    const zipBlob = new Blob([zipBytes.buffer as ArrayBuffer], { type: "application/zip" });
+    const zipUrl = URL.createObjectURL(zipBlob);
+    const rawName = (pdfFile?.name || "split").replace(/\.[^/.]+$/, "");
+    handleDownloadSingle(zipUrl, `${rawName}_split_pages.zip`);
+    setTimeout(() => URL.revokeObjectURL(zipUrl), 10000);
+  };
+
   const handleReset = () => {
     setPdfFile(null);
     setPdfMeta(null);
@@ -378,6 +442,42 @@ export default function PdfSplitPage() {
 
         {/* ── Main Workspace ─────────────────────────── */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px" }}>
+          {uploadError && (
+            <div
+              role="alert"
+              className="tool-hero-badge badge-red"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "10px",
+                padding: "12px 16px",
+                marginBottom: "16px",
+                borderRadius: "10px",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                <span>{uploadError.message}</span>
+              </div>
+              {uploadError.type === "encrypted" && (
+                <Link
+                  href="/tools/pdf-unlock/"
+                  style={{
+                    color: "inherit",
+                    textDecoration: "underline",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                  }}
+                >
+                  {locale === "ko" ? "PDF 잠금 해제 도구로 이동 →" : "Open PDF Unlock Tool →"}
+                </Link>
+              )}
+            </div>
+          )}
           {!pdfFile ? (
             <div
               onDragOver={handleDragOver}
@@ -542,16 +642,39 @@ export default function PdfSplitPage() {
                 {/* Result Section */}
                 {resultBlobs.length > 0 && (
                   <div className="glass-card" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px", background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.3)" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <FileCheck2 size={24} style={{ color: "#f87171" }} />
-                      <div>
-                        <h4 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>
-                          {t("pdfSplit.successTitle")}
-                        </h4>
-                        <p style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>
-                          {t("pdfSplit.successDesc").replace("{count}", String(resultBlobs.length))}
-                        </p>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <FileCheck2 size={24} style={{ color: "#f87171" }} />
+                        <div>
+                          <h4 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>
+                            {t("pdfSplit.successTitle")}
+                          </h4>
+                          <p style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>
+                            {t("pdfSplit.successDesc").replace("{count}", String(resultBlobs.length))}
+                          </p>
+                        </div>
                       </div>
+                      {resultBlobs.length > 1 && (
+                        <button
+                          onClick={handleDownloadAllZip}
+                          style={{
+                            padding: "8px 16px",
+                            borderRadius: "8px",
+                            background: "linear-gradient(135deg, #ef4444, #dc2626)",
+                            border: "none",
+                            color: "white",
+                            fontSize: "12.5px",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                          }}
+                        >
+                          <Download size={14} />
+                          {locale === "ko" ? "전체 ZIP 다운로드" : "Download All (ZIP)"}
+                        </button>
+                      )}
                     </div>
 
                     <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "240px", overflowY: "auto" }}>
@@ -589,12 +712,10 @@ export default function PdfSplitPage() {
                     <button
                       key={m.key}
                       onClick={() => setSplitMode(m.key as SplitMode)}
+                      className={`pdf-split-mode-btn ${splitMode === m.key ? "is-active" : ""}`}
                       style={{
                         padding: "10px 14px",
                         borderRadius: "8px",
-                        background: splitMode === m.key ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.04)",
-                        border: splitMode === m.key ? "1px solid #f87171" : "1px solid var(--border-subtle)",
-                        color: splitMode === m.key ? "#f87171" : "var(--text-secondary)",
                         fontSize: "12.5px",
                         fontWeight: 700,
                         cursor: "pointer",

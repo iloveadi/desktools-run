@@ -37,14 +37,14 @@ function parseCSV(
   raw: string,
   delimiter: string,
   hasHeader: boolean
-): { headers: string[]; rows: Record<string, string>[]; error: string | null } {
+): { headers: string[]; rows: Record<string, string>[]; extraColsCount: number; error: string | null } {
   try {
     const lines = raw
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
 
-    if (lines.length === 0) return { headers: [], rows: [], error: "Empty file" };
+    if (lines.length === 0) return { headers: [], rows: [], extraColsCount: 0, error: "Empty file" };
 
     // Parse a single CSV line respecting quoted fields
     function parseLine(line: string): string[] {
@@ -83,8 +83,12 @@ function parseCSV(
       dataLines = lines;
     }
 
+    let extraColsCount = 0;
     const rows: Record<string, string>[] = dataLines.map((line) => {
       const values = parseLine(line);
+      if (values.length > headers.length) {
+        extraColsCount++;
+      }
       const row: Record<string, string> = {};
       headers.forEach((h, i) => {
         row[h] = values[i] ?? "";
@@ -92,9 +96,9 @@ function parseCSV(
       return row;
     });
 
-    return { headers, rows, error: null };
+    return { headers, rows, extraColsCount, error: null };
   } catch {
-    return { headers: [], rows: [], error: "CSV Parse Error" };
+    return { headers: [], rows: [], extraColsCount: 0, error: "CSV Parse Error" };
   }
 }
 
@@ -121,19 +125,25 @@ export default function CsvToJsonPage() {
     ? parseCSV(csvText, delimiter === "\\t" ? "\t" : delimiter, hasHeader)
     : null;
 
-  // Build JSON output
-  const jsonOutput = (() => {
-    if (!result || result.error || result.rows.length === 0) return "";
+  // Build JSON output & track duplicate object keys
+  const { jsonOutput, duplicateKeysCount } = (() => {
+    if (!result || result.error || result.rows.length === 0) {
+      return { jsonOutput: "", duplicateKeysCount: 0 };
+    }
     if (outputFormat === "object") {
       const key = result.headers[0] || "key";
       const obj: Record<string, Record<string, string>> = {};
+      let dupes = 0;
       result.rows.forEach((row) => {
         const keyVal = row[key] || String(Math.random());
+        if (Object.prototype.hasOwnProperty.call(obj, keyVal)) {
+          dupes++;
+        }
         obj[keyVal] = row;
       });
-      return JSON.stringify(obj, null, indentSize);
+      return { jsonOutput: JSON.stringify(obj, null, indentSize), duplicateKeysCount: dupes };
     }
-    return JSON.stringify(result.rows, null, indentSize);
+    return { jsonOutput: JSON.stringify(result.rows, null, indentSize), duplicateKeysCount: 0 };
   })();
 
   const lineCount = jsonOutput ? jsonOutput.split("\n").length : 0;
@@ -372,15 +382,13 @@ export default function CsvToJsonPage() {
               {csvText && (
                 <button
                   onClick={handleClear}
+                  className="tool-clear-btn"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "5px",
                     padding: "7px 12px",
                     borderRadius: "8px",
-                    background: "rgba(239,68,68,0.1)",
-                    border: "1px solid rgba(239,68,68,0.25)",
-                    color: "#f87171",
                     fontSize: "13px",
                     cursor: "pointer",
                     fontWeight: 500,
@@ -591,8 +599,8 @@ export default function CsvToJsonPage() {
                       padding: "4px 10px",
                       borderRadius: "6px",
                       border: "none",
-                      background: activeTab === "json" ? "var(--brand-mid)" : "transparent",
-                      color: activeTab === "json" ? "#fff" : "var(--text-secondary)",
+                      background: activeTab === "json" ? "#4f46e5" : "transparent",
+                      color: activeTab === "json" ? "#ffffff" : "var(--text-secondary)",
                       fontSize: "12px",
                       fontWeight: 600,
                       cursor: "pointer",
@@ -607,8 +615,8 @@ export default function CsvToJsonPage() {
                       padding: "4px 10px",
                       borderRadius: "6px",
                       border: "none",
-                      background: activeTab === "table" ? "var(--brand-mid)" : "transparent",
-                      color: activeTab === "table" ? "#fff" : "var(--text-secondary)",
+                      background: activeTab === "table" ? "#4f46e5" : "transparent",
+                      color: activeTab === "table" ? "#ffffff" : "var(--text-secondary)",
                       fontSize: "12px",
                       fontWeight: 600,
                       cursor: "pointer",
@@ -624,6 +632,7 @@ export default function CsvToJsonPage() {
                   <button
                     onClick={handleCopy}
                     disabled={!jsonOutput}
+                    className={copied ? "tool-small-action is-copied" : ""}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -632,7 +641,7 @@ export default function CsvToJsonPage() {
                       borderRadius: "8px",
                       background: copied ? "rgba(34,197,94,0.15)" : "var(--btn-secondary-bg)",
                       border: copied ? "1px solid rgba(34,197,94,0.3)" : "1px solid var(--btn-secondary-border)",
-                      color: copied ? "#4ade80" : "var(--text-primary)",
+                      color: copied ? undefined : "var(--text-primary)",
                       fontSize: "12px",
                       cursor: jsonOutput ? "pointer" : "not-allowed",
                       fontWeight: 600,
@@ -653,7 +662,7 @@ export default function CsvToJsonPage() {
                       gap: "5px",
                       padding: "6px 12px",
                       borderRadius: "8px",
-                      background: "linear-gradient(135deg, var(--brand-start), var(--brand-end))",
+                      background: "linear-gradient(135deg, #4f46e5, #4338ca)",
                       border: "none",
                       color: "#fff",
                       fontSize: "12px",
@@ -668,13 +677,67 @@ export default function CsvToJsonPage() {
                 </div>
               </div>
 
+              {/* Data Loss / Truncation Warning Badges */}
+              {(duplicateKeysCount > 0 || (result?.extraColsCount ?? 0) > 0) && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
+                  {duplicateKeysCount > 0 && (
+                    <div
+                      role="alert"
+                      className="home-badge-amber"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "8px 12px",
+                        borderRadius: "8px",
+                        background: "rgba(251, 191, 36, 0.12)",
+                        border: "1px solid rgba(251, 191, 36, 0.3)",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                      <span>
+                        {locale === "ko"
+                          ? `첫 열 값 중복 ${duplicateKeysCount}건 감지: 객체(Object) 모드에서 동일 키의 이전 행이 덮어써졌습니다.`
+                          : `${duplicateKeysCount} duplicate first-column key(s) detected: earlier rows were overwritten in Object mode.`}
+                      </span>
+                    </div>
+                  )}
+                  {(result?.extraColsCount ?? 0) > 0 && (
+                    <div
+                      role="alert"
+                      className="home-badge-amber"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "8px 12px",
+                        borderRadius: "8px",
+                        background: "rgba(251, 191, 36, 0.12)",
+                        border: "1px solid rgba(251, 191, 36, 0.3)",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                      <span>
+                        {locale === "ko"
+                          ? `헤더보다 열이 많은 행 ${result?.extraColsCount}건 감지: 초과된 열 값은 JSON 변환 시 제외되었습니다.`
+                          : `${result?.extraColsCount} row(s) have more columns than the header: extra values were omitted.`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Output Content Area */}
               <div
+                className="csv-output-panel"
                 style={{
                   flex: 1,
                   minHeight: "420px",
                   borderRadius: "10px",
-                  background: "rgba(0,0,0,0.35)",
                   border: "1px solid var(--border-subtle)",
                   overflow: "auto",
                   padding: activeTab === "json" ? "16px" : "0",
@@ -1176,19 +1239,19 @@ function SyntaxHighlight({ code }: { code: string }) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g, (match) => {
-      let cls = "color:#a78bfa"; // number / bool / null
+      let cls = "json-syn-num"; // number / bool / null
       if (/^"/.test(match)) {
         if (/:$/.test(match)) {
-          cls = "color:#93c5fd"; // key
+          cls = "json-syn-key"; // key
         } else {
-          cls = "color:#86efac"; // string value
+          cls = "json-syn-str"; // string value
         }
       } else if (/true|false/.test(match)) {
-        cls = "color:#fbbf24";
+        cls = "json-syn-bool";
       } else if (/null/.test(match)) {
-        cls = "color:#f87171";
+        cls = "json-syn-null";
       }
-      return `<span style="${cls}">${match}</span>`;
+      return `<span class="${cls}">${match}</span>`;
     });
 
   return <code dangerouslySetInnerHTML={{ __html: html }} />;

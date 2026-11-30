@@ -282,12 +282,10 @@ export default function JsonFormatterPage() {
             <div style={{ display: "flex", gap: "8px" }}>
               <button
                 onClick={clearAll}
+                className="tool-clear-btn"
                 style={{
                   padding: "8px 14px",
                   borderRadius: "8px",
-                  background: "rgba(239,68,68,0.1)",
-                  border: "1px solid rgba(239,68,68,0.2)",
-                  color: "#f87171",
                   fontSize: "13px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -302,12 +300,12 @@ export default function JsonFormatterPage() {
               <button
                 onClick={copyToClipboard}
                 disabled={!outputJson && !inputJson}
+                className={`tool-small-action ${copied ? "is-copied" : ""}`}
                 style={{
                   padding: "8px 18px",
                   borderRadius: "8px",
                   background: copied ? "rgba(34,197,94,0.2)" : "rgba(99,102,241,0.2)",
                   border: "1px solid rgba(99,102,241,0.4)",
-                  color: copied ? "#4ade80" : "#a5b4fc",
                   fontWeight: 700,
                   fontSize: "13px",
                   cursor: "pointer",

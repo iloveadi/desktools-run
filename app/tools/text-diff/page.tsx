@@ -59,7 +59,7 @@ Zero server uploads required.`);
             {/* Input B */}
             <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "14px", fontWeight: 700, color: "#818cf8" }}>{t("textDiff.modifiedText")}</span>
+                <span className="tool-accent-title" style={{ fontSize: "14px", fontWeight: 700 }}>{t("textDiff.modifiedText")}</span>
                 <button onClick={() => setTextB("")} style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "12px", cursor: "pointer" }}>{t("textDiff.clear")}</button>
               </div>
               <textarea
@@ -75,17 +75,17 @@ Zero server uploads required.`);
           <div className="glass-card" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
             <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>{t("textDiff.comparisonDiff")}</h3>
 
-            <div style={{ borderRadius: "8px", background: "rgba(0,0,0,0.25)", border: "1px solid var(--border-subtle)", padding: "16px", fontFamily: "monospace", fontSize: "13.5px", lineHeight: "1.7", overflowX: "auto" }}>
+            <div className="text-diff-box" style={{ borderRadius: "8px", border: "1px solid var(--border-subtle)", padding: "16px", fontFamily: "monospace", fontSize: "13.5px", lineHeight: "1.7", overflowX: "auto" }}>
               {Array.from({ length: maxLines }).map((_, idx) => {
                 const lineA = linesA[idx] ?? "";
                 const lineB = linesB[idx] ?? "";
                 const isDifferent = lineA !== lineB;
 
                 return (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "40px 1fr 1fr", gap: "12px", padding: "4px 8px", borderRadius: "4px", background: isDifferent ? "rgba(239,68,68,0.12)" : "transparent", borderLeft: isDifferent ? "3px solid #ef4444" : "3px solid transparent", marginBottom: "2px" }}>
-                    <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>L{idx + 1}</span>
-                    <span style={{ color: isDifferent ? "#f87171" : "var(--text-secondary)", textDecoration: isDifferent ? "line-through" : "none" }}>{lineA || " "}</span>
-                    <span style={{ color: isDifferent ? "#4ade80" : "var(--text-secondary)" }}>{lineB || " "}</span>
+                  <div key={idx} className={`text-diff-row ${isDifferent ? "is-diff" : ""}`} style={{ display: "grid", gridTemplateColumns: "40px 1fr 1fr", gap: "12px", padding: "4px 8px", borderRadius: "4px", marginBottom: "2px" }}>
+                    <span className="text-diff-linenum" style={{ fontSize: "12px" }}>L{idx + 1}</span>
+                    <span className={isDifferent ? "text-diff-del" : ""} style={{ color: isDifferent ? undefined : "var(--text-secondary)" }}>{lineA || " "}</span>
+                    <span className={isDifferent ? "text-diff-add" : ""} style={{ color: isDifferent ? undefined : "var(--text-secondary)" }}>{lineB || " "}</span>
                   </div>
                 );
               })}

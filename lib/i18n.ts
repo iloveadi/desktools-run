@@ -21,6 +21,14 @@ export const translations: Record<Locale, Translations> = {
   // ── English ────────────────────────────────────────────────
   en: {
     // ── Missing Tool Keys Patch (EN) ──────
+    "pdfCompress.back": "Back to All Tools",
+    "pdfCompress.badge": "100% Client-Side Compression",
+    "pdfCompress.summaryTitle": "Compression Summary",
+    "pdfCompress.processingPage": "Processing page {current} / {total}...",
+    "pdfCompress.preparing": "Preparing compression engine...",
+    "pdfCompress.completeTitle": "Compression Complete!",
+    "pdfCompress.savedNotice": "Saved {savings}% file size!",
+    "pdfCompress.readyToCompress": "Ready to compress",
     "unitConverter.back": "Back to All Tools",
     "unitConverter.popularPresets": "Popular Presets",
     "unitConverter.fromLabel": "From",
@@ -1282,6 +1290,14 @@ export const translations: Record<Locale, Translations> = {
   // ── Korean ─────────────────────────────────────────────────
   ko: {
     // ── Missing Tool Keys Patch (KO) ──────
+    "pdfCompress.back": "모든 도구로 돌아가기",
+    "pdfCompress.badge": "100% 브라우저 로컬 압축",
+    "pdfCompress.summaryTitle": "압축 요약",
+    "pdfCompress.processingPage": "{current} / {total} 페이지 처리 중...",
+    "pdfCompress.preparing": "압축 엔진 준비 중...",
+    "pdfCompress.completeTitle": "압축 완료!",
+    "pdfCompress.savedNotice": "파일 용량 {savings}% 절감!",
+    "pdfCompress.readyToCompress": "압축 준비 완료",
     "unitConverter.back": "모든 도구로 돌아가기",
     "unitConverter.popularPresets": "인기 프리셋",
     "unitConverter.fromLabel": "변환할 값",
@@ -2542,6 +2558,14 @@ export const translations: Record<Locale, Translations> = {
   // ── Japanese ───────────────────────────────────────────────
   ja: {
     // ── Missing Tool Keys Patch (JA) ──────
+    "pdfCompress.back": "全ツール一覧に戻る",
+    "pdfCompress.badge": "100% ブラウザローカル圧縮",
+    "pdfCompress.summaryTitle": "圧縮サマリー",
+    "pdfCompress.processingPage": "{current} / {total} ページを処理中...",
+    "pdfCompress.preparing": "圧縮エンジンを準備中...",
+    "pdfCompress.completeTitle": "圧縮完了！",
+    "pdfCompress.savedNotice": "ファイルサイズ {savings}% 削減！",
+    "pdfCompress.readyToCompress": "圧縮準備完了",
     "unitConverter.back": "全ツール一覧に戻る",
     "unitConverter.popularPresets": "人気のプリセット",
     "unitConverter.fromLabel": "変換元の値",
@@ -3708,6 +3732,14 @@ export const translations: Record<Locale, Translations> = {
   // ── Spanish ────────────────────────────────────────────────
   es: {
     // ── Missing Tool Keys Patch (ES) ──────
+    "pdfCompress.back": "Volver a todas las herramientas",
+    "pdfCompress.badge": "Compresión 100% local",
+    "pdfCompress.summaryTitle": "Resumen de compresión",
+    "pdfCompress.processingPage": "Procesando página {current} / {total}...",
+    "pdfCompress.preparing": "Preparando motor de compresión...",
+    "pdfCompress.completeTitle": "¡Compresión completada!",
+    "pdfCompress.savedNotice": "¡{savings}% de tamaño ahorrado!",
+    "pdfCompress.readyToCompress": "Listo para comprimir",
     "unitConverter.back": "Volver a todas las herramientas",
     "unitConverter.popularPresets": "Ajustes populares",
     "unitConverter.fromLabel": "Desde",
@@ -4895,6 +4927,14 @@ export const translations: Record<Locale, Translations> = {
   // ── Chinese ────────────────────────────────────────────────
   zh: {
     // ── Missing Tool Keys Patch (ZH) ──────
+    "pdfCompress.back": "返回全部工具",
+    "pdfCompress.badge": "100% 本地浏览器压缩",
+    "pdfCompress.summaryTitle": "压缩摘要",
+    "pdfCompress.processingPage": "正在处理第 {current} / {total} 页...",
+    "pdfCompress.preparing": "正在准备压缩引擎...",
+    "pdfCompress.completeTitle": "压缩完成！",
+    "pdfCompress.savedNotice": "已节省 {savings}% 文件体积！",
+    "pdfCompress.readyToCompress": "准备就绪",
     "unitConverter.back": "返回全部工具",
     "unitConverter.popularPresets": "常用预设",
     "unitConverter.fromLabel": "转换数值",
@@ -6060,6 +6100,14 @@ export const translations: Record<Locale, Translations> = {
   // ── French ─────────────────────────────────────────────────
   fr: {
     // ── Missing Tool Keys Patch (FR) ──────
+    "pdfCompress.back": "Retour à tous les outils",
+    "pdfCompress.badge": "Compression 100% locale",
+    "pdfCompress.summaryTitle": "Résumé de compression",
+    "pdfCompress.processingPage": "Traitement de la page {current} / {total}...",
+    "pdfCompress.preparing": "Préparation du moteur de compression...",
+    "pdfCompress.completeTitle": "Compression terminée !",
+    "pdfCompress.savedNotice": "{savings}% de taille économisée !",
+    "pdfCompress.readyToCompress": "Prêt à compresser",
     "unitConverter.back": "Retour à tous les outils",
     "unitConverter.popularPresets": "Préréglages populaires",
     "unitConverter.fromLabel": "De",

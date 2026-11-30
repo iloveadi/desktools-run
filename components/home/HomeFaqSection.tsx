@@ -333,20 +333,22 @@ export default function HomeFaqSection() {
                   aria-expanded={isOpen}
                 >
                   <span
+                    className={isOpen ? "home-accent-amber" : ""}
                     style={{
                       fontSize: "16px",
                       fontWeight: 700,
-                      color: isOpen ? "var(--colors-primary)" : "var(--colors-ink-strong)",
+                      color: isOpen ? undefined : "var(--colors-ink-strong)",
                       lineHeight: 1.45,
                     }}
                   >
                     {faq.q}
                   </span>
                   <div
+                    className={isOpen ? "home-accent-amber" : ""}
                     style={{
                       transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
                       transition: "transform 0.2s ease",
-                      color: isOpen ? "var(--colors-primary)" : "var(--colors-mute)",
+                      color: isOpen ? undefined : "var(--colors-mute)",
                       flexShrink: 0,
                     }}
                   >

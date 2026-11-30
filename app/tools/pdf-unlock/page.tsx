@@ -522,20 +522,7 @@ export default function PdfUnlockPage() {
               </p>
             </div>
 
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "6px 12px",
-                borderRadius: "100px",
-                background: "rgba(245, 158, 11, 0.1)",
-                border: "1px solid rgba(245, 158, 11, 0.2)",
-                color: "var(--colors-primary)",
-                fontSize: "12px",
-                fontWeight: 600,
-              }}
-            >
+            <div className="tool-hero-badge badge-red">
               <ShieldCheck size={12} />
               {t("pdfUnlock.badge") || txt.badge}
             </div>

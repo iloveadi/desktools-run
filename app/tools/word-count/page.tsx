@@ -439,6 +439,7 @@ export default function WordCountPage() {
               <button
                 onClick={handleCopy}
                 disabled={!text}
+                className={`tool-small-action ${copied ? "is-copied" : ""}`}
                 style={{
                   padding: "6px 12px",
                   borderRadius: "6px",
@@ -446,7 +447,6 @@ export default function WordCountPage() {
                   fontWeight: 600,
                   background: copied ? "rgba(34,211,168,0.2)" : "rgba(99,102,241,0.15)",
                   border: copied ? "1px solid rgba(34,211,168,0.4)" : "1px solid rgba(99,102,241,0.3)",
-                  color: copied ? "#34d399" : "#a5b4fc",
                   cursor: text ? "pointer" : "not-allowed",
                   opacity: text ? 1 : 0.5,
                   display: "flex",
@@ -461,14 +461,12 @@ export default function WordCountPage() {
               <button
                 onClick={handleClear}
                 disabled={!text}
+                className="tool-clear-btn"
                 style={{
                   padding: "6px 12px",
                   borderRadius: "6px",
                   fontSize: "12.5px",
                   fontWeight: 500,
-                  background: "rgba(239,68,68,0.1)",
-                  border: "1px solid rgba(239,68,68,0.2)",
-                  color: "#f87171",
                   cursor: text ? "pointer" : "not-allowed",
                   opacity: text ? 1 : 0.5,
                   display: "flex",

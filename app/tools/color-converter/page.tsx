@@ -438,13 +438,13 @@ export default function ColorConverterPage() {
                   <button
                     onClick={handleEyeDropper}
                     title="Pick Color from Screen"
+                    className="tool-small-action"
                     style={{
                       width: "44px",
                       height: "44px",
                       borderRadius: "10px",
                       background: "rgba(99,102,241,0.15)",
                       border: "1px solid rgba(99,102,241,0.3)",
-                      color: "#818cf8",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -513,10 +513,10 @@ export default function ColorConverterPage() {
               ].map((fmt) => (
                 <div
                   key={fmt.label}
+                  className="color-fmt-card"
                   style={{
                     padding: "12px 16px",
                     borderRadius: "10px",
-                    background: "rgba(0,0,0,0.2)",
                     border: "1px solid var(--border-subtle)",
                     display: "flex",
                     alignItems: "center",
@@ -526,7 +526,7 @@ export default function ColorConverterPage() {
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#818cf8", width: "45px" }}>
+                      <span className="color-fmt-label" style={{ fontSize: "12px", fontWeight: 800, width: "45px" }}>
                         {fmt.label}
                       </span>
                       <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "ui-monospace, monospace" }}>

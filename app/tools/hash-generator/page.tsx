@@ -243,6 +243,7 @@ SHA-512: ${isUppercase ? hashes.sha512.toUpperCase() : hashes.sha512}`;
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <button
                   onClick={() => setIsUppercase((prev) => !prev)}
+                  className={isUppercase ? "tool-small-action" : ""}
                   style={{
                     padding: "5px 12px",
                     borderRadius: "6px",
@@ -250,7 +251,7 @@ SHA-512: ${isUppercase ? hashes.sha512.toUpperCase() : hashes.sha512}`;
                     fontWeight: 600,
                     background: isUppercase ? "rgba(99,102,241,0.2)" : "var(--btn-secondary-bg)",
                     border: isUppercase ? "1px solid rgba(99,102,241,0.4)" : "1px solid var(--btn-secondary-border)",
-                    color: isUppercase ? "#a5b4fc" : "var(--text-secondary)",
+                    color: isUppercase ? undefined : "var(--text-secondary)",
                     cursor: "pointer",
                   }}
                 >
@@ -289,14 +290,12 @@ SHA-512: ${isUppercase ? hashes.sha512.toUpperCase() : hashes.sha512}`;
 
                 <button
                   onClick={handleClear}
+                  className="tool-clear-btn"
                   style={{
                     padding: "5px 12px",
                     borderRadius: "6px",
                     fontSize: "12px",
                     fontWeight: 500,
-                    background: "rgba(239,68,68,0.1)",
-                    border: "1px solid rgba(239,68,68,0.2)",
-                    color: "#f87171",
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
@@ -414,6 +413,7 @@ SHA-512: ${isUppercase ? hashes.sha512.toUpperCase() : hashes.sha512}`;
 
             <button
               onClick={handleCopyAll}
+              className={`tool-small-action ${copiedKey === "ALL" ? "is-copied" : ""}`}
               style={{
                 padding: "8px 16px",
                 borderRadius: "8px",
@@ -421,7 +421,6 @@ SHA-512: ${isUppercase ? hashes.sha512.toUpperCase() : hashes.sha512}`;
                 fontWeight: 600,
                 background: copiedKey === "ALL" ? "rgba(34,211,168,0.2)" : "rgba(99,102,241,0.15)",
                 border: copiedKey === "ALL" ? "1px solid rgba(34,211,168,0.4)" : "1px solid rgba(99,102,241,0.3)",
-                color: copiedKey === "ALL" ? "#34d399" : "#a5b4fc",
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",

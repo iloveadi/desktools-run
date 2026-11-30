@@ -18,7 +18,40 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { translations, type Locale, type Translations } from "@/lib/i18n";
+
+const TOOL_TITLE_KEY_MAP: Record<string, string> = {
+  "background-remover": "backgroundRemover.title",
+  "base64": "base64.title",
+  "color-converter": "colorGen.title",
+  "cron-parser": "cronParser.title",
+  "csv-to-json": "csvToJson.title",
+  "exif-remover": "exifRemover.title",
+  "favicon-generator": "faviconGen.title",
+  "hash-generator": "hashGen.title",
+  "image-compress": "imageCompress.title",
+  "image-converter": "imageConverter.title",
+  "image-resizer": "imageResizer.title",
+  "image-to-pdf": "imageToPdf.title",
+  "image-watermark": "imageWatermark.title",
+  "json-formatter": "jsonFormatter.title",
+  "jwt-decoder": "jwtDecoder.title",
+  "markdown-preview": "markdownPreview.title",
+  "password-generator": "passwordGen.title",
+  "pdf-compress": "pdfCompress.title",
+  "pdf-merger": "pdfMerger.title",
+  "pdf-protect": "pdfProtect.title",
+  "pdf-split": "pdfSplit.title",
+  "pdf-unlock": "pdfUnlock.title",
+  "qr-generator": "qrGenerator.title",
+  "regex-tester": "regexTester.title",
+  "text-case": "textCase.title",
+  "text-diff": "textDiff.title",
+  "unit-converter": "unitConverter.title",
+  "url-encoder": "urlEncoder.title",
+  "word-count": "wordCount.title",
+};
 
 // ── Context shape ──────────────────────────────────────────────
 interface LocaleContextValue {
@@ -69,6 +102,7 @@ function getInitialLocale(): Locale {
 // ── Provider ───────────────────────────────────────────────────
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
+  const pathname = usePathname();
 
   useEffect(() => {
     // Sync html lang attribute and state on mount if needed
@@ -94,6 +128,21 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     },
     [locale]
   );
+
+  // Dynamically update document.title for tool pages when locale/route changes
+  useEffect(() => {
+    if (typeof document === "undefined" || !pathname) return;
+    const match = pathname.match(/^\/tools\/([^/]+)\/?$/);
+    if (!match) return;
+    const slug = match[1];
+    const titleKey = TOOL_TITLE_KEY_MAP[slug];
+    if (titleKey) {
+      const translatedTitle = t(titleKey);
+      if (translatedTitle && translatedTitle !== titleKey) {
+        document.title = `${translatedTitle} | desktools.run`;
+      }
+    }
+  }, [locale, pathname, t]);
 
   return (
     <LocaleContext.Provider value={{ locale, setLocale, t }}>

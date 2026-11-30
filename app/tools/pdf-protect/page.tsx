@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { PDFDocument } from "pdf-lib";
 import { encryptPDF } from "@pdfsmaller/pdf-encrypt";
@@ -287,6 +287,8 @@ export default function PdfProtectPage() {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isEncrypting, setIsEncrypting] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [encryptedResult, setEncryptedResult] = useState<{
     url: string;
     filename: string;
@@ -295,11 +297,34 @@ export default function PdfProtectPage() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3500);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = `${txt.title} | desktools.run`;
+    }
+  }, [txt.title]);
+
   // Handle uploaded file
   const handleFiles = useCallback(async (files: FileList | File[]) => {
-    const file = Array.from(files).find((f) => f.type === "application/pdf" || f.name.endsWith(".pdf"));
-    if (!file) return;
+    const rawFiles = Array.from(files);
+    if (rawFiles.length === 0) return;
 
+    const file = rawFiles.find((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    if (!file) {
+      const msg =
+        locale === "ko"
+          ? "PDF 파일만 지원합니다."
+          : "Only PDF files are supported.";
+      setErrorMessage(msg);
+      showToast(msg);
+      return;
+    }
+
+    setErrorMessage("");
     try {
       const buffer = await file.arrayBuffer();
       const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
@@ -313,15 +338,15 @@ export default function PdfProtectPage() {
       });
       setEncryptedResult(null);
     } catch {
-      setPdfFile({
-        file,
-        name: file.name,
-        originalSize: file.size,
-        pageCount: 1,
-      });
+      setPdfFile(null);
       setEncryptedResult(null);
+      setErrorMessage(
+        locale === "ko"
+          ? "유효한 PDF 파일이 아니거나 손상되어 열 수 없습니다."
+          : "This file is not a valid PDF or appears to be corrupted."
+      );
     }
-  }, []);
+  }, [locale]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -340,6 +365,7 @@ export default function PdfProtectPage() {
     setPdfFile(null);
     setPassword("");
     setConfirmPassword("");
+    setErrorMessage("");
     setEncryptedResult(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -364,6 +390,7 @@ export default function PdfProtectPage() {
   const handleEncrypt = async () => {
     if (!pdfFile || !isPasswordValid) return;
 
+    setErrorMessage("");
     setIsEncrypting(true);
     await new Promise((resolve) => setTimeout(resolve, 60));
 
@@ -385,7 +412,11 @@ export default function PdfProtectPage() {
       });
     } catch (err) {
       console.error("Encryption error:", err);
-      alert("PDF 암호화 중 오류가 발생했습니다. 암호화되지 않은 일반 PDF 파일을 사용해주세요.");
+      setErrorMessage(
+        locale === "ko"
+          ? "PDF 암호화 중 오류가 발생했습니다. 이미 암호화되지 않은 일반 PDF 파일을 사용해 주세요."
+          : "Failed to encrypt PDF. Please use an unencrypted standard PDF file."
+      );
     } finally {
       setIsEncrypting(false);
     }
@@ -459,6 +490,52 @@ export default function PdfProtectPage() {
 
         {/* ── Main Workspace ───────────────────────────── */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px" }}>
+          {toastMsg && (
+            <div
+              role="status"
+              style={{
+                position: "fixed",
+                bottom: "24px",
+                right: "24px",
+                zIndex: 9999,
+                background: "#b91c1c",
+                color: "#ffffff",
+                padding: "12px 18px",
+                borderRadius: "10px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+            >
+              <AlertCircle size={16} />
+              <span>{toastMsg}</span>
+            </div>
+          )}
+          {errorMessage && (
+            <div
+              role="alert"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "12px 16px",
+                marginBottom: "16px",
+                borderRadius: "10px",
+                background: "rgba(239, 68, 68, 0.12)",
+                border: "1px solid rgba(239, 68, 68, 0.35)",
+                color: "#b91c1c",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+              className="tool-hero-badge badge-red"
+            >
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <span>{errorMessage}</span>
+            </div>
+          )}
           {!pdfFile ? (
             /* Upload Dropzone */
             <div
@@ -711,9 +788,10 @@ export default function PdfProtectPage() {
                 <button
                   onClick={handleEncrypt}
                   disabled={!isPasswordValid || isEncrypting}
-                  className="btn-glow"
+                  className="button-primary"
                   style={{
                     padding: "14px 24px",
+                    borderRadius: "10px",
                     fontSize: "15px",
                     fontWeight: 700,
                     width: "100%",
@@ -776,10 +854,12 @@ export default function PdfProtectPage() {
                   <a
                     href={encryptedResult.url}
                     download={encryptedResult.filename}
-                    className="btn-glow"
+                    className="button-primary"
                     style={{
                       padding: "12px 24px",
+                      borderRadius: "10px",
                       fontSize: "14px",
+                      fontWeight: 700,
                       textDecoration: "none",
                       display: "inline-flex",
                       alignItems: "center",

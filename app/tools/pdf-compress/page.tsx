@@ -25,6 +25,7 @@ import {
   Sliders,
   Zap,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -61,17 +62,40 @@ export default function PdfCompressPage() {
     url: string;
     savings: number;
   } | null>(null);
+  const [uploadError, setUploadError] = useState<{ type: "encrypted" | "invalid"; message: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Handle uploaded file
   const handleFiles = useCallback(async (files: FileList | File[]) => {
-    const file = Array.from(files).find((f) => f.type === "application/pdf" || f.name.endsWith(".pdf"));
-    if (!file) return;
+    const rawFiles = Array.from(files);
+    if (rawFiles.length === 0) return;
 
+    const file = rawFiles.find((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    if (!file) {
+      setUploadError({
+        type: "invalid",
+        message: locale === "ko" ? "PDF 파일만 지원합니다." : "Only PDF files are supported.",
+      });
+      return;
+    }
+
+    setUploadError(null);
     try {
       const buffer = await file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+      const pdfDoc = await PDFDocument.load(buffer);
+      if (pdfDoc.isEncrypted) {
+        setPdfFile(null);
+        setCompressedResult(null);
+        setUploadError({
+          type: "encrypted",
+          message:
+            locale === "ko"
+              ? "암호가 설정된 PDF입니다. PDF 잠금 해제 도구로 먼저 해제해 주세요."
+              : "This PDF is password-protected. Please unlock it first using the PDF Unlock tool.",
+        });
+        return;
+      }
       const count = pdfDoc.getPageCount();
 
       setPdfFile({
@@ -80,20 +104,33 @@ export default function PdfCompressPage() {
         originalSize: file.size,
         pageCount: count,
       });
+      setLevel("recommended");
       setOutputFilename(file.name.replace(/\.pdf$/i, "_compressed.pdf"));
       setCompressedResult(null);
     } catch (err) {
-      console.error("Error parsing PDF:", err);
-      setPdfFile({
-        file,
-        name: file.name,
-        originalSize: file.size,
-        pageCount: 1,
-      });
-      setOutputFilename(file.name.replace(/\.pdf$/i, "_compressed.pdf"));
+      const msg = String(err).toLowerCase();
+      setPdfFile(null);
       setCompressedResult(null);
+      if (msg.includes("encrypt") || msg.includes("password")) {
+        setUploadError({
+          type: "encrypted",
+          message:
+            locale === "ko"
+              ? "암호가 설정된 PDF입니다. PDF 잠금 해제 도구로 먼저 해제해 주세요."
+              : "This PDF is password-protected. Please unlock it first using the PDF Unlock tool.",
+        });
+      } else {
+        console.error("Error parsing PDF:", err);
+        setUploadError({
+          type: "invalid",
+          message:
+            locale === "ko"
+              ? "유효한 PDF 파일이 아니거나 손상되어 열 수 없습니다."
+              : "This file is not a valid PDF or appears to be corrupted.",
+        });
+      }
     }
-  }, []);
+  }, [locale]);
 
   // Drag & Drop Handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -112,6 +149,7 @@ export default function PdfCompressPage() {
   // Reset
   const handleReset = () => {
     setPdfFile(null);
+    setLevel("recommended");
     setCompressedResult(null);
     setProgressState(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -346,7 +384,7 @@ export default function PdfCompressPage() {
             }}
           >
             <ArrowLeft size={14} />
-            Back to All Tools
+            {t("pdfCompress.back")}
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
@@ -378,13 +416,49 @@ export default function PdfCompressPage() {
 
             <div className="tool-hero-badge badge-red">
               <Sparkles size={12} />
-              100% Client-Side Compression
+              {t("pdfCompress.badge")}
             </div>
           </div>
         </section>
 
         {/* ── Main Workspace ───────────────────────────── */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px" }}>
+          {uploadError && (
+            <div
+              role="alert"
+              className="tool-hero-badge badge-red"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "10px",
+                padding: "12px 16px",
+                marginBottom: "16px",
+                borderRadius: "10px",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                <span>{uploadError.message}</span>
+              </div>
+              {uploadError.type === "encrypted" && (
+                <Link
+                  href="/tools/pdf-unlock/"
+                  style={{
+                    color: "inherit",
+                    textDecoration: "underline",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                  }}
+                >
+                  {locale === "ko" ? "PDF 잠금 해제 도구로 이동 →" : "Open PDF Unlock Tool →"}
+                </Link>
+              )}
+            </div>
+          )}
           {!pdfFile ? (
             /* Upload Dropzone */
             <div
@@ -552,17 +626,7 @@ export default function PdfCompressPage() {
                           <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>
                             {t("pdfCompress.levelRecommended")}
                           </strong>
-                          <span
-                            style={{
-                              fontSize: "10px",
-                              fontWeight: 700,
-                              padding: "2px 8px",
-                              borderRadius: "100px",
-                              background: "rgba(52,211,153,0.15)",
-                              color: "#34d399",
-                              border: "1px solid rgba(52,211,153,0.3)",
-                            }}
-                          >
+                          <span className="hash-bit-badge hash-bit-sha256" style={{ fontSize: "10px", fontWeight: 700 }}>
                             Best Balance (~50% OFF)
                           </span>
                         </div>
@@ -602,17 +666,7 @@ export default function PdfCompressPage() {
                           <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>
                             {t("pdfCompress.levelHigh")}
                           </strong>
-                          <span
-                            style={{
-                              fontSize: "10px",
-                              fontWeight: 700,
-                              padding: "2px 8px",
-                              borderRadius: "100px",
-                              background: "rgba(239,68,68,0.15)",
-                              color: "#f87171",
-                              border: "1px solid rgba(239,68,68,0.3)",
-                            }}
-                          >
+                          <span className="hash-bit-badge hash-bit-md5" style={{ fontSize: "10px", fontWeight: 700 }}>
                             Max Size Reduction
                           </span>
                         </div>
@@ -652,17 +706,7 @@ export default function PdfCompressPage() {
                           <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>
                             {t("pdfCompress.levelLow")}
                           </strong>
-                          <span
-                            style={{
-                              fontSize: "10px",
-                              fontWeight: 700,
-                              padding: "2px 8px",
-                              borderRadius: "100px",
-                              background: "rgba(99,102,241,0.15)",
-                              color: "#818cf8",
-                              border: "1px solid rgba(99,102,241,0.3)",
-                            }}
-                          >
+                          <span className="tool-hero-badge badge-indigo" style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px" }}>
                             100% Lossless Vector
                           </span>
                         </div>
@@ -678,7 +722,7 @@ export default function PdfCompressPage() {
               {/* Right Column: Actions & Results */}
               <div className="glass-card" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "20px", height: "fit-content" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>
-                  Compression Summary
+                  {t("pdfCompress.summaryTitle")}
                 </h3>
 
                 {/* Progress Bar when compressing */}
@@ -698,8 +742,10 @@ export default function PdfCompressPage() {
                       <span style={{ color: "var(--text-primary)", fontWeight: 600, display: "flex", alignItems: "center", gap: "6px" }}>
                         <Loader2 size={14} className="animate-spin" color="#f87171" />
                         {progressState.current > 0
-                          ? `Processing page ${progressState.current} / ${progressState.total}...`
-                          : "Preparing compression engine..."}
+                          ? t("pdfCompress.processingPage")
+                              .replace("{current}", String(progressState.current))
+                              .replace("{total}", String(progressState.total))
+                          : t("pdfCompress.preparing")}
                       </span>
                       <strong style={{ color: "#f87171" }}>{progressState.percent}%</strong>
                     </div>
@@ -720,40 +766,39 @@ export default function PdfCompressPage() {
                 {/* Output Stats / Results */}
                 {compressedResult ? (
                   <div
+                    className="pdf-compress-summary-card"
                     style={{
                       padding: "16px",
                       borderRadius: "10px",
-                      background: "rgba(52,211,153,0.1)",
-                      border: "1px solid rgba(52,211,153,0.3)",
                       display: "flex",
                       flexDirection: "column",
                       gap: "8px",
                       textAlign: "center",
                     }}
                   >
-                    <span style={{ fontSize: "12px", color: "#34d399", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                    <span className="pdf-compress-success-text" style={{ fontSize: "12px", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
                       <CheckCircle2 size={14} />
-                      Compression Complete!
+                      {t("pdfCompress.completeTitle")}
                     </span>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "4px" }}>
-                      <div style={{ background: "rgba(0,0,0,0.2)", padding: "8px", borderRadius: "6px" }}>
+                      <div className="pdf-compress-stat-box" style={{ padding: "8px", borderRadius: "6px" }}>
                         <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>{t("pdfCompress.originalSize")}</span>
                         <strong style={{ fontSize: "13.5px", color: "var(--text-primary)" }}>{formatBytes(pdfFile.originalSize)}</strong>
                       </div>
-                      <div style={{ background: "rgba(0,0,0,0.2)", padding: "8px", borderRadius: "6px" }}>
+                      <div className="pdf-compress-stat-box" style={{ padding: "8px", borderRadius: "6px" }}>
                         <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>{t("pdfCompress.compressedSize")}</span>
-                        <strong style={{ fontSize: "13.5px", color: "#34d399" }}>{formatBytes(compressedResult.size)}</strong>
+                        <strong className="pdf-compress-success-text" style={{ fontSize: "13.5px" }}>{formatBytes(compressedResult.size)}</strong>
                       </div>
                     </div>
                     {compressedResult.savings > 0 && (
-                      <div style={{ fontSize: "12px", color: "#34d399", fontWeight: 700, marginTop: "4px" }}>
-                        🎉 Saved {compressedResult.savings}% file size!
+                      <div className="pdf-compress-success-text" style={{ fontSize: "12px", fontWeight: 700, marginTop: "4px" }}>
+                        🎉 {t("pdfCompress.savedNotice").replace("{savings}", String(compressedResult.savings))}
                       </div>
                     )}
                   </div>
                 ) : !isCompressing && (
-                  <div style={{ padding: "16px", borderRadius: "10px", background: "rgba(0,0,0,0.15)", border: "1px solid var(--border-subtle)", textAlign: "center" }}>
-                    <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>Ready to compress</span>
+                  <div className="pdf-compress-ready-box" style={{ padding: "16px", borderRadius: "10px", textAlign: "center" }}>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{t("pdfCompress.readyToCompress")}</span>
                     <strong style={{ fontSize: "16px", color: "var(--text-primary)", display: "block", marginTop: "4px" }}>
                       {formatBytes(pdfFile.originalSize)}
                     </strong>

@@ -48,6 +48,10 @@ html.dark {
   --text-secondary: #a8a29e;
   --text-muted:     #a8a29e;
 
+  --brand-start: #6366f1;
+  --brand-mid:   #4f46e5;
+  --brand-end:   #4338ca;
+
   /* Header & Navigation */
   --header-bg: rgba(17, 17, 16, 0.88);
   --footer-bg: #111110;
@@ -695,7 +699,7 @@ html.light .hero-neon-accent {
 html.light .eyebrow-pill {
   background: rgba(217, 119, 6, 0.08) !important;
   border-color: rgba(217, 119, 6, 0.25) !important;
-  color: #d97706 !important;
+  color: #92400e !important;
   box-shadow: 0 0 12px rgba(217, 119, 6, 0.1) !important;
 }
 
@@ -1560,8 +1564,8 @@ html.light .img-conv-accent {
 }
 .hash-bit-badge.hash-bit-sha512 {
   background: rgba(168, 85, 247, 0.12);
-  color: #a855f7;
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  color: #c4b5fd;
+  border: 1px solid rgba(196, 181, 253, 0.25);
 }
 html.light .hash-bit-badge.hash-bit-md5 {
   background: #fef2f2 !important;
@@ -1633,8 +1637,202 @@ html.light .home-badge-red {
   color: var(--colors-primary);
 }
 html.light .home-accent-amber {
-  color: #b45309 !important;
+  color: #78350f !important;
 }
+
+/* ── Global .btn-glow, Color Converter & Text Diff Contrast ── */
+.btn-glow {
+  background: linear-gradient(135deg, #4f46e5, #4338ca);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+html.light .btn-glow {
+  background: #4338ca !important;
+  color: #ffffff !important;
+}
+
+.color-fmt-card {
+  background: rgba(0, 0, 0, 0.2);
+}
+html.light .color-fmt-card {
+  background: #f5f5f4 !important;
+}
+.color-fmt-label {
+  color: #818cf8;
+}
+html.light .color-fmt-label {
+  color: #4338ca !important;
+}
+
+.text-diff-box {
+  background: rgba(0, 0, 0, 0.25);
+}
+html.light .text-diff-box {
+  background: #f5f5f4 !important;
+}
+.text-diff-row {
+  background: transparent;
+  border-left: 3px solid transparent;
+}
+.text-diff-row.is-diff {
+  background: rgba(239, 68, 68, 0.12);
+  border-left: 3px solid #ef4444;
+}
+html.light .text-diff-row.is-diff {
+  background: #fee2e2 !important;
+}
+.text-diff-del {
+  color: #f87171;
+  text-decoration: line-through;
+}
+html.light .text-diff-del {
+  color: #991b1b !important;
+}
+.text-diff-add {
+  color: #4ade80;
+}
+html.light .text-diff-add {
+  color: #14532d !important;
+}
+.text-diff-linenum {
+  color: var(--text-muted);
+}
+html.light .text-diff-linenum {
+  color: #57534e !important;
+}
+
+/* ── CSV to JSON Output Panel & Syntax Highlight ── */
+.csv-output-panel {
+  background: rgba(0, 0, 0, 0.35);
+}
+html.light .csv-output-panel {
+  background: #f5f5f4 !important;
+}
+.json-syn-key { color: #93c5fd; }
+.json-syn-str { color: #86efac; }
+.json-syn-num { color: #a78bfa; }
+.json-syn-bool { color: #fbbf24; }
+.json-syn-null { color: #f87171; }
+
+html.light .json-syn-key { color: #1d4ed8 !important; }
+html.light .json-syn-str { color: #166534 !important; }
+html.light .json-syn-num { color: #6d28d9 !important; }
+html.light .json-syn-bool { color: #92400e !important; }
+html.light .json-syn-null { color: #b91c1c !important; }
+
+/* ── PDF Compress Summary & Split Mode ── */
+.pdf-compress-summary-card {
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+.pdf-compress-stat-box {
+  background: rgba(0, 0, 0, 0.2);
+}
+.pdf-compress-success-text {
+  color: #34d399;
+}
+.pdf-compress-ready-box {
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--border-subtle);
+}
+html.light .pdf-compress-summary-card {
+  background: #ecfdf5 !important;
+  border-color: rgba(22, 101, 52, 0.25) !important;
+}
+html.light .pdf-compress-stat-box {
+  background: #ffffff !important;
+  border: 1px solid #e7e5e4;
+}
+html.light .pdf-compress-success-text {
+  color: #166534 !important;
+}
+html.light .pdf-compress-ready-box {
+  background: #f5f5f4 !important;
+}
+
+.pdf-split-mode-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.pdf-split-mode-btn.is-active {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid #f87171;
+  color: #f87171;
+}
+html.light .pdf-split-mode-btn.is-active {
+  background: #fef2f2 !important;
+  border-color: #b91c1c !important;
+  color: #b91c1c !important;
+}
+
+/* ── Image Resizer / Converter Contrast Helpers ── */
+.size-delta-good { color: #34d399; }
+.size-delta-warn { color: #fbbf24; }
+html.light .size-delta-good { color: #166534 !important; }
+html.light .size-delta-warn { color: #92400e !important; }
+
+.resizer-pill-badge {
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
+}
+html.light .resizer-pill-badge {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+}
+
+.resizer-lock-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+.resizer-lock-btn.is-locked {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: #818cf8;
+}
+html.light .resizer-lock-btn.is-locked {
+  background: #eef2ff !important;
+  border-color: rgba(67, 56, 202, 0.3) !important;
+  color: #4338ca !important;
+}
+
+.resizer-fmt-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.resizer-fmt-btn.is-active {
+  background: rgba(99, 102, 241, 0.2);
+  border: 1px solid #818cf8;
+  color: #a5b4fc;
+}
+html.light .resizer-fmt-btn.is-active {
+  background: #eef2ff !important;
+  border-color: #4338ca !important;
+  color: #4338ca !important;
+}
+
+.img-conv-single-dl {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+.img-conv-single-dl.is-ready {
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid #a78bfa;
+  color: #c4b5fd;
+}
+html.light .img-conv-single-dl.is-ready {
+  background: #4f46e5 !important;
+  border-color: #4338ca !important;
+  color: #ffffff !important;
+}
+
+
 
 
 

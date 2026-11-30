@@ -252,13 +252,13 @@ export default function HomeBlogSection() {
                 </div>
 
                 <div
+                  className="home-accent-amber"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "4px",
                     fontSize: "13px",
                     fontWeight: 700,
-                    color: "var(--colors-primary)",
                     paddingTop: "10px",
                     borderTop: "1px solid var(--colors-hairline)",
                   }}

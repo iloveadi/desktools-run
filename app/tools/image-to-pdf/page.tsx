@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   MoveVertical,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -357,13 +358,50 @@ export default function ImageToPdfPage() {
   const [generatedPdfBlobUrl, setGeneratedPdfBlobUrl] = useState<string | null>(null);
   const [generatedPdfSize, setGeneratedPdfSize] = useState<number>(0);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [uploadError, setUploadError] = useState<string>("");
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3500);
+  }, []);
+
   // Load and read image files
   const handleFiles = useCallback(async (files: FileList | File[]) => {
-    const validFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    if (validFiles.length === 0) return;
+    const rawFiles = Array.from(files);
+    if (rawFiles.length === 0) return;
+
+    const isSupportedImage = (f: File) =>
+      f.type === "image/jpeg" ||
+      f.type === "image/png" ||
+      f.type === "image/webp" ||
+      /\.(jpe?g|png|webp)$/i.test(f.name);
+
+    const validFiles = rawFiles.filter(isSupportedImage);
+    const hasInvalid = validFiles.length < rawFiles.length;
+
+    if (validFiles.length === 0) {
+      const msg =
+        locale === "ko"
+          ? "JPG, PNG, WebP 이미지만 지원합니다."
+          : "Only JPG, PNG, and WebP images are supported.";
+      setUploadError(msg);
+      showToast(msg);
+      return;
+    }
+
+    if (hasInvalid) {
+      const msg =
+        locale === "ko"
+          ? "지원하지 않는 파일은 제외되었습니다. (JPG, PNG, WebP 이미지만 지원)"
+          : "Unsupported files were skipped. Only JPG, PNG, and WebP images are supported.";
+      setUploadError(msg);
+      showToast(msg);
+    } else {
+      setUploadError("");
+    }
 
     const newItems: ImageItem[] = [];
 
@@ -399,7 +437,7 @@ export default function ImageToPdfPage() {
 
     setImages((prev) => [...prev, ...newItems]);
     setGeneratedPdfBlobUrl(null);
-  }, []);
+  }, [locale, showToast]);
 
   // Drag & drop handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -645,6 +683,49 @@ export default function ImageToPdfPage() {
 
         {/* ── Main Workspace ───────────────────────────── */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px" }}>
+          {toastMsg && (
+            <div
+              role="status"
+              style={{
+                position: "fixed",
+                bottom: "24px",
+                right: "24px",
+                zIndex: 9999,
+                background: "#b91c1c",
+                color: "#ffffff",
+                padding: "12px 18px",
+                borderRadius: "10px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+            >
+              <AlertTriangle size={16} />
+              <span>{toastMsg}</span>
+            </div>
+          )}
+          {uploadError && (
+            <div
+              role="alert"
+              className="tool-hero-badge badge-red"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "12px 16px",
+                marginBottom: "16px",
+                borderRadius: "10px",
+                fontSize: "13.5px",
+                fontWeight: 600,
+              }}
+            >
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <span>{uploadError}</span>
+            </div>
+          )}
 
           {/* Upload Dropzone */}
           <div
@@ -892,7 +973,8 @@ export default function ImageToPdfPage() {
                           opacity: index === 0 ? 0.3 : 1,
                           color: "var(--text-primary)",
                         }}
-                        title="Move Up"
+                        title={locale === "ko" ? "위로 이동" : "Move Up"}
+                        aria-label={locale === "ko" ? "위로 이동" : "Move Up"}
                       >
                         <ArrowUp size={14} />
                       </button>
@@ -913,7 +995,8 @@ export default function ImageToPdfPage() {
                           opacity: index === images.length - 1 ? 0.3 : 1,
                           color: "var(--text-primary)",
                         }}
-                        title="Move Down"
+                        title={locale === "ko" ? "아래로 이동" : "Move Down"}
+                        aria-label={locale === "ko" ? "아래로 이동" : "Move Down"}
                       >
                         <ArrowDown size={14} />
                       </button>
@@ -932,7 +1015,8 @@ export default function ImageToPdfPage() {
                           cursor: "pointer",
                           color: "#ef4444",
                         }}
-                        title="Remove"
+                        title={locale === "ko" ? "삭제" : "Remove"}
+                        aria-label={locale === "ko" ? "삭제" : "Remove"}
                       >
                         <Trash2 size={14} />
                       </button>
