@@ -508,7 +508,7 @@ export default function PdfCompressPage() {
                   {t("pdfCompress.dropPrompt")}
                 </p>
                 <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                  Select a PDF file to reduce size without server uploads.
+                  {t("pdfCompress.dropHint")}
                 </p>
               </div>
             </div>
@@ -627,7 +627,7 @@ export default function PdfCompressPage() {
                             {t("pdfCompress.levelRecommended")}
                           </strong>
                           <span className="hash-bit-badge hash-bit-sha256" style={{ fontSize: "10px", fontWeight: 700 }}>
-                            Best Balance (~50% OFF)
+                            {t("pdfCompress.badgeRecommended")}
                           </span>
                         </div>
                         <p style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "4px" }}>
@@ -667,7 +667,7 @@ export default function PdfCompressPage() {
                             {t("pdfCompress.levelHigh")}
                           </strong>
                           <span className="hash-bit-badge hash-bit-md5" style={{ fontSize: "10px", fontWeight: 700 }}>
-                            Max Size Reduction
+                            {t("pdfCompress.badgeHigh")}
                           </span>
                         </div>
                         <p style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "4px" }}>
@@ -707,7 +707,7 @@ export default function PdfCompressPage() {
                             {t("pdfCompress.levelLow")}
                           </strong>
                           <span className="tool-hero-badge badge-indigo" style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px" }}>
-                            100% Lossless Vector
+                            {t("pdfCompress.badgeLow")}
                           </span>
                         </div>
                         <p style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "4px" }}>

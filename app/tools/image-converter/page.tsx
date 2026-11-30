@@ -742,7 +742,7 @@ export default function ImageConverterPage() {
                         >
                           {item.file.name}
                         </p>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11.5px", color: "var(--text-muted)", marginTop: "4px" }}>
+                        <div className="img-conv-meta" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11.5px", marginTop: "4px" }}>
                           <span>{item.width} × {item.height} px</span>
                           <span>•</span>
                           <span>{formatBytes(item.origSize)}</span>

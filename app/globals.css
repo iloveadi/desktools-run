@@ -1763,6 +1763,12 @@ html.light .img-conv-file-card {
   background: #f5f5f4 !important;
   border-color: #e7e5e4 !important;
 }
+.img-conv-meta {
+  color: var(--text-muted);
+}
+html.light .img-conv-meta {
+  color: #57534e !important;
+}
 
 .pdf-split-mode-btn {
   background: rgba(255, 255, 255, 0.04);

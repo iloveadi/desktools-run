@@ -21,6 +21,10 @@ export const translations: Record<Locale, Translations> = {
   // ── English ────────────────────────────────────────────────
   en: {
     // ── Missing Tool Keys Patch (EN) ──────
+    "pdfCompress.dropHint": "Select a PDF file to reduce size without server uploads.",
+    "pdfCompress.badgeRecommended": "Best Balance (~50% OFF)",
+    "pdfCompress.badgeHigh": "Max Size Reduction",
+    "pdfCompress.badgeLow": "100% Lossless Vector",
     "pdfCompress.back": "Back to All Tools",
     "pdfCompress.badge": "100% Client-Side Compression",
     "pdfCompress.summaryTitle": "Compression Summary",
@@ -1290,6 +1294,10 @@ export const translations: Record<Locale, Translations> = {
   // ── Korean ─────────────────────────────────────────────────
   ko: {
     // ── Missing Tool Keys Patch (KO) ──────
+    "pdfCompress.dropHint": "서버 업로드 없이 용량을 줄일 PDF 파일을 선택하세요.",
+    "pdfCompress.badgeRecommended": "균형 추천 (~50% 절감)",
+    "pdfCompress.badgeHigh": "최대 용량 절감",
+    "pdfCompress.badgeLow": "100% 무손실 벡터",
     "pdfCompress.back": "모든 도구로 돌아가기",
     "pdfCompress.badge": "100% 브라우저 로컬 압축",
     "pdfCompress.summaryTitle": "압축 요약",
@@ -2558,6 +2566,10 @@ export const translations: Record<Locale, Translations> = {
   // ── Japanese ───────────────────────────────────────────────
   ja: {
     // ── Missing Tool Keys Patch (JA) ──────
+    "pdfCompress.dropHint": "サーバーへアップロードせずにサイズを縮小するPDFを選択してください。",
+    "pdfCompress.badgeRecommended": "バランス推奨 (~50%削減)",
+    "pdfCompress.badgeHigh": "最大サイズ削減",
+    "pdfCompress.badgeLow": "100% 可逆ベクター",
     "pdfCompress.back": "全ツール一覧に戻る",
     "pdfCompress.badge": "100% ブラウザローカル圧縮",
     "pdfCompress.summaryTitle": "圧縮サマリー",
@@ -3732,6 +3744,10 @@ export const translations: Record<Locale, Translations> = {
   // ── Spanish ────────────────────────────────────────────────
   es: {
     // ── Missing Tool Keys Patch (ES) ──────
+    "pdfCompress.dropHint": "Selecciona un archivo PDF para reducir su tamaño sin subirlo al servidor.",
+    "pdfCompress.badgeRecommended": "Mejor equilibrio (~50% menos)",
+    "pdfCompress.badgeHigh": "Máxima reducción",
+    "pdfCompress.badgeLow": "100% Vectorial sin pérdida",
     "pdfCompress.back": "Volver a todas las herramientas",
     "pdfCompress.badge": "Compresión 100% local",
     "pdfCompress.summaryTitle": "Resumen de compresión",
@@ -4927,6 +4943,10 @@ export const translations: Record<Locale, Translations> = {
   // ── Chinese ────────────────────────────────────────────────
   zh: {
     // ── Missing Tool Keys Patch (ZH) ──────
+    "pdfCompress.dropHint": "选择要缩减体积的 PDF 文件，无需上传至服务器。",
+    "pdfCompress.badgeRecommended": "最佳平衡（约省 50%）",
+    "pdfCompress.badgeHigh": "最大体积缩减",
+    "pdfCompress.badgeLow": "100% 无损矢量",
     "pdfCompress.back": "返回全部工具",
     "pdfCompress.badge": "100% 本地浏览器压缩",
     "pdfCompress.summaryTitle": "压缩摘要",
@@ -6026,47 +6046,6 @@ export const translations: Record<Locale, Translations> = {
     "csvToJson.clear": "清空",
     "csvToJson.placeholder": "name,age,city\n张三,30,北京\n\n→ 粘贴 CSV 内容或拖入文件...",
     "csvToJson.dropNotice": "将 CSV 文件拖放到此处或直接粘贴文本",
-    "csvToJson.optionsTitle": "转换选项",
-    "csvToJson.delimiterLabel": "分隔符",
-    "csvToJson.delimComma": "逗号 (,)",
-    "csvToJson.delimSemicolon": "分号 (;)",
-    "csvToJson.delimTab": "制表符 (\\t)",
-    "csvToJson.delimPipe": "竖线 (|)",
-    "csvToJson.indentLabel": "缩进空格",
-    "csvToJson.indent2": "2 空格",
-    "csvToJson.indent4": "4 空格",
-    "csvToJson.indentMinify": "压缩 (单行)",
-    "csvToJson.outputFormatLabel": "输出格式",
-    "csvToJson.formatArray": "数组 [ ]",
-    "csvToJson.formatObject": "对象 { }",
-    "csvToJson.headerToggleLabel": "第一行为表头",
-    "csvToJson.headerHas": "✓ 包含表头",
-    "csvToJson.headerNone": "无表头 (自动)",
-    "csvToJson.convertingNotice": "正在转换为 JSON...",
-    "csvToJson.statRows": "行数",
-    "csvToJson.statCols": "列数",
-    "csvToJson.statLines": "总行",
-    "csvToJson.statSize": "大小",
-    "csvToJson.tabJson": "JSON 输出",
-    "csvToJson.tabTable": "表格预览",
-    "csvToJson.jsonOutputTitle": "JSON 输出",
-    "csvToJson.tablePreviewTitle": "表格预览",
-    "csvToJson.copy": "复制",
-    "csvToJson.copied": "已复制！",
-    "csvToJson.saveJson": "保存 .json",
-    "csvToJson.emptyNotice": "在左侧输入 CSV 数据后，JSON 结果将在此处显示",
-    "csvToJson.tableLimitNotice": "仅显示前 100 行数据",
-    "csvToJson.guideBadge": "100% 免费与本地计算",
-    "csvToJson.guide.aboutTitle": "什么是 CSV ➔ JSON 转换器？",
-    "csvToJson.guide.aboutDesc": "在浏览器中即时将 CSV 表格数据转换为适用于 Web API 及 JavaScript 的 JSON 格式，无需上传任何服务器。",
-    "csvToJson.guide.howTitle": "如何将 CSV 转换为 JSON",
-    "csvToJson.guide.step1": "1. 拖放 CSV 文件或直接在左侧框中粘贴 CSV 文本。",
-    "csvToJson.guide.step2": "2. 根据需要调整分隔符、缩进格式及输出类型（数组/对象）。",
-    "csvToJson.guide.step3": "3. 实时预览 JSON 结果，点击“复制”或“保存 .json”按钮导出文件。",
-    "csvToJson.guide.faqTitle": "常见问题解答",
-    "csvToJson.guide.faq1Q": "我的 CSV 文件会被上传到服务器吗？",
-    "csvToJson.guide.faq1A": "不会！所有 CSV 解析与 JSON 生成均在您的浏览器内存中 100% 本地完成。",
-    "csvToJson.guide.faq2Q": "支持哪些分隔符？",
     "csvToJson.guide.faq2A": "支持逗号 (,)、分号 (;)、制表符 (\\t) 和竖线 (|)。",
     "csvToJson.guide.faq3Q": "支持中文和特殊字符吗？",
     "csvToJson.guide.faq3A": "支持！采用 UTF-8 编码读取，完全保留中文字符和特殊符号。",
@@ -6100,6 +6079,10 @@ export const translations: Record<Locale, Translations> = {
   // ── French ─────────────────────────────────────────────────
   fr: {
     // ── Missing Tool Keys Patch (FR) ──────
+    "pdfCompress.dropHint": "Sélectionnez un fichier PDF pour réduire sa taille sans envoi sur serveur.",
+    "pdfCompress.badgeRecommended": "Meilleur équilibre (~50%)",
+    "pdfCompress.badgeHigh": "Réduction maximale",
+    "pdfCompress.badgeLow": "100% Vectoriel sans perte",
     "pdfCompress.back": "Retour à tous les outils",
     "pdfCompress.badge": "Compression 100% locale",
     "pdfCompress.summaryTitle": "Résumé de compression",

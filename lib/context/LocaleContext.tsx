@@ -130,18 +130,42 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   );
 
   // Dynamically update document.title for tool pages when locale/route changes
+  // Guard with MutationObserver against Next.js hydration overwriting <title> back to English
   useEffect(() => {
     if (typeof document === "undefined" || !pathname) return;
     const match = pathname.match(/^\/tools\/([^/]+)\/?$/);
     if (!match) return;
     const slug = match[1];
     const titleKey = TOOL_TITLE_KEY_MAP[slug];
-    if (titleKey) {
-      const translatedTitle = t(titleKey);
-      if (translatedTitle && translatedTitle !== titleKey) {
-        document.title = `${translatedTitle} | desktools.run`;
-      }
-    }
+    if (!titleKey) return;
+
+    const translatedTitle = t(titleKey);
+    if (!translatedTitle || translatedTitle === titleKey) return;
+
+    const expectedTitle = `${translatedTitle} | desktools.run`;
+    let isUpdating = false;
+
+    const applyTitle = () => {
+      if (isUpdating || document.title === expectedTitle) return;
+      isUpdating = true;
+      document.title = expectedTitle;
+      isUpdating = false;
+    };
+
+    applyTitle();
+
+    const observer = new MutationObserver(() => {
+      applyTitle();
+    });
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => {
+      observer.disconnect();
+    };
   }, [locale, pathname, t]);
 
   return (
