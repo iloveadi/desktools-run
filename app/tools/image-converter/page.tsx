@@ -547,7 +547,7 @@ export default function ImageConverterPage() {
                     height: "38px",
                     padding: "0 18px",
                     borderRadius: "8px",
-                    background: "linear-gradient(135deg, #8b5cf6, #6366f1)",
+                    background: "linear-gradient(135deg, #5b21b6, #4f46e5)",
                     color: "white",
                     border: "none",
                     fontWeight: 700,
@@ -673,8 +673,8 @@ export default function ImageConverterPage() {
                   {items.map((item) => (
                     <div
                       key={item.id}
+                      className="img-conv-file-card"
                       style={{
-                        background: "rgba(0,0,0,0.2)",
                         borderRadius: "12px",
                         border: "1px solid var(--border-subtle)",
                         padding: "16px",

@@ -660,7 +660,7 @@ export default function PdfSplitPage() {
                           style={{
                             padding: "8px 16px",
                             borderRadius: "8px",
-                            background: "linear-gradient(135deg, #ef4444, #dc2626)",
+                            background: "linear-gradient(135deg, #b91c1c, #dc2626)",
                             border: "none",
                             color: "white",
                             fontSize: "12.5px",
@@ -764,7 +764,7 @@ export default function PdfSplitPage() {
                     width: "100%",
                     height: "48px",
                     borderRadius: "10px",
-                    background: "linear-gradient(135deg, #ef4444, #dc2626)",
+                    background: "linear-gradient(135deg, #b91c1c, #dc2626)",
                     color: "white",
                     border: "none",
                     fontWeight: 700,

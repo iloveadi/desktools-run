@@ -1752,6 +1752,17 @@ html.light .pdf-compress-success-text {
 html.light .pdf-compress-ready-box {
   background: #f5f5f4 !important;
 }
+html.light .pdf-compress-ready-box span {
+  color: #57534e !important;
+}
+
+.img-conv-file-card {
+  background: rgba(0, 0, 0, 0.2);
+}
+html.light .img-conv-file-card {
+  background: #f5f5f4 !important;
+  border-color: #e7e5e4 !important;
+}
 
 .pdf-split-mode-btn {
   background: rgba(255, 255, 255, 0.04);

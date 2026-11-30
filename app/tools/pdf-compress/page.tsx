@@ -837,7 +837,7 @@ export default function PdfCompressPage() {
                     style={{
                       height: "46px",
                       borderRadius: "10px",
-                      background: "linear-gradient(135deg, #ef4444, #f43f5e)",
+                      background: "linear-gradient(135deg, #b91c1c, #dc2626)",
                       color: "white",
                       border: "none",
                       fontWeight: 700,

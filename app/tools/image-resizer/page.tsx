@@ -381,7 +381,7 @@ export default function ImageResizerPage() {
                       flex: 1,
                       height: "46px",
                       borderRadius: "10px",
-                      background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
+                      background: "linear-gradient(135deg, #4f46e5, #5b21b6)",
                       color: "white",
                       border: "none",
                       fontWeight: 700,
