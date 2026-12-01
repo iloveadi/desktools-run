@@ -1770,6 +1770,26 @@ html.light .img-conv-meta {
   color: #57534e !important;
 }
 
+.tool-error-text {
+  color: #f87171;
+}
+html.light .tool-error-text {
+  color: #b91c1c !important;
+}
+
+.jwt-copy-btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+.jwt-copy-btn.is-copied {
+  background: rgba(34, 211, 168, 0.2);
+  color: #34d399;
+}
+html.light .jwt-copy-btn.is-copied {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+}
+
 .pdf-split-mode-btn {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-subtle);

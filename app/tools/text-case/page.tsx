@@ -11,15 +11,20 @@ import { CaseSensitive, Copy, Check, ArrowLeft, RotateCcw } from "lucide-react";
 export default function TextCasePage() {
   const { t, locale } = useLocale();
   const [text, setText] = useState("Hello world! Welcome to desktools.run web utilities.");
+  const [stripPunctuation, setStripPunctuation] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const convertCases = (input: string) => {
-    const words = input.trim().split(/[\s_\-]+/).filter(Boolean);
+    const source = stripPunctuation
+      ? input.replace(/[^\p{L}\p{N}\s_-]+/gu, " ").replace(/\s+/g, " ").trim()
+      : input;
+    const words = source.trim().split(/[\s_\-]+/).filter(Boolean);
+    const titleWords = source.trim().split(/[\s_.\-]+/).filter(Boolean);
 
     return {
-      upper: input.toUpperCase(),
-      lower: input.toLowerCase(),
-      title: input.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.substring(1).toLowerCase()),
+      upper: source.toUpperCase(),
+      lower: source.toLowerCase(),
+      title: titleWords.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" "),
       camel: words.map((w, i) => i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(""),
       pascal: words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(""),
       snake: words.map((w) => w.toLowerCase()).join("_"),
@@ -55,11 +60,22 @@ export default function TextCasePage() {
 
         <section style={{ maxWidth: "1000px", margin: "0 auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: "24px" }}>
           <div className="glass-card" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
               <label style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)" }}>{t("textCase.inputLabel")}</label>
-              <button onClick={() => setText("")} style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "12.5px", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}>
-                <RotateCcw size={13} /> {t("textCase.clear")}
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "var(--text-secondary)", cursor: "pointer", userSelect: "none" }}>
+                  <input
+                    type="checkbox"
+                    checked={stripPunctuation}
+                    onChange={(e) => setStripPunctuation(e.target.checked)}
+                    style={{ accentColor: "#4f46e5", cursor: "pointer" }}
+                  />
+                  {locale === "ko" ? "문장부호 제거" : "Strip punctuation"}
+                </label>
+                <button onClick={() => setText("")} style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "12.5px", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}>
+                  <RotateCcw size={13} /> {t("textCase.clear")}
+                </button>
+              </div>
             </div>
             <textarea
               rows={4}
@@ -83,7 +99,7 @@ export default function TextCasePage() {
             ].map((item) => (
               <div key={item.key} className="glass-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "8px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#818cf8" }}>{item.label}</span>
+                  <span className="tool-accent-title" style={{ fontSize: "12px", fontWeight: 700 }}>{item.label}</span>
                   <button
                     onClick={() => copyToClipboard(item.value, item.key)}
                     style={{ padding: "4px 8px", borderRadius: "6px", background: copiedKey === item.key ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.06)", border: "none", color: copiedKey === item.key ? "#4ade80" : "var(--text-secondary)", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}

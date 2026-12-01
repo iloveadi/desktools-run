@@ -49,30 +49,80 @@ function base64UrlDecode(str: string): string {
   }
 }
 
-function parseJwt(token: string) {
-  if (!token.trim()) return null;
-  const parts = token.trim().split(".");
+function parseJwt(token: string, locale: string) {
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+
+  const bearerMatch = trimmed.match(/^bearer\s+/i);
+  const bearerStripped = Boolean(bearerMatch);
+  const cleanToken = bearerMatch ? trimmed.slice(bearerMatch[0].length).trim() : trimmed;
+  if (!cleanToken) return null;
+
+  const parts = cleanToken.split(".");
   if (parts.length !== 3) {
-    return { error: "Invalid JWT format. A valid JWT must contain 3 parts separated by dots (Header.Payload.Signature)" };
-  }
-
-  try {
-    const headerStr = base64UrlDecode(parts[0]);
-    const payloadStr = base64UrlDecode(parts[1]);
-
-    const header = JSON.parse(headerStr);
-    const payload = JSON.parse(payloadStr);
-
     return {
-      header,
-      payload,
-      signature: parts[2],
-      headerRaw: JSON.stringify(header, null, 2),
-      payloadRaw: JSON.stringify(payload, null, 2),
+      bearerStripped,
+      error:
+        locale === "ko"
+          ? "JWT 형식이 아닙니다(점 2개로 3부분). Header.Payload.Signature 형식이어야 합니다."
+          : "Invalid JWT format. A valid JWT must contain 3 parts separated by dots (Header.Payload.Signature)",
     };
-  } catch (e: any) {
-    return { error: "Failed to parse JWT payload/header: " + (e?.message || "Invalid JSON encoding") };
   }
+
+  let headerStr: string;
+  try {
+    headerStr = base64UrlDecode(parts[0]);
+  } catch {
+    return {
+      bearerStripped,
+      error:
+        locale === "ko"
+          ? "헤더(Header)의 Base64URL 디코딩에 실패했습니다."
+          : "Failed to decode JWT header: Invalid base64url format",
+    };
+  }
+
+  let header: any;
+  try {
+    header = JSON.parse(headerStr);
+  } catch {
+    return {
+      bearerStripped,
+      error: locale === "ko" ? "헤더가 JSON 형식이 아닙니다." : "JWT header is not valid JSON",
+    };
+  }
+
+  let payloadStr: string;
+  try {
+    payloadStr = base64UrlDecode(parts[1]);
+  } catch {
+    return {
+      bearerStripped,
+      error:
+        locale === "ko"
+          ? "페이로드(Payload)의 Base64URL 디코딩에 실패했습니다."
+          : "Failed to decode JWT payload: Invalid base64url format",
+    };
+  }
+
+  let payload: any;
+  try {
+    payload = JSON.parse(payloadStr);
+  } catch {
+    return {
+      bearerStripped,
+      error: locale === "ko" ? "페이로드가 JSON 형식이 아닙니다." : "JWT payload is not valid JSON",
+    };
+  }
+
+  return {
+    bearerStripped,
+    header,
+    payload,
+    signature: parts[2],
+    headerRaw: JSON.stringify(header, null, 2),
+    payloadRaw: JSON.stringify(payload, null, 2),
+  };
 }
 
 export default function JwtDecoderPage() {
@@ -80,7 +130,7 @@ export default function JwtDecoderPage() {
   const [tokenInput, setTokenInput] = useState<string>(SAMPLE_JWT);
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
 
-  const parsed = useMemo(() => parseJwt(tokenInput), [tokenInput]);
+  const parsed = useMemo(() => parseJwt(tokenInput, locale), [tokenInput, locale]);
 
   const copyToClipboard = useCallback((text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -196,7 +246,7 @@ export default function JwtDecoderPage() {
                   gap: "6px",
                 }}
               >
-                <Sparkles size={14} /> Sample
+                <Sparkles size={14} /> {locale === "ko" ? "예시" : "Sample"}
               </button>
               <button
                 onClick={clearAll}
@@ -212,7 +262,7 @@ export default function JwtDecoderPage() {
                   gap: "6px",
                 }}
               >
-                <Trash2 size={14} /> Clear
+                <Trash2 size={14} /> {locale === "ko" ? "지우기" : "Clear"}
               </button>
             </div>
           </div>
@@ -221,14 +271,22 @@ export default function JwtDecoderPage() {
         {/* Workspace */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: "24px" }}>
           {/* Top Token Status Summary */}
-          {expInfo && (
+          {(expInfo || parsed?.bearerStripped) && (
             <div
               className="glass-card"
               style={{
                 padding: "16px 20px",
                 borderRadius: "12px",
-                background: expInfo.isExpired ? "rgba(239,68,68,0.08)" : "rgba(34,197,94,0.08)",
-                border: expInfo.isExpired ? "1px solid rgba(239,68,68,0.3)" : "1px solid rgba(34,197,94,0.3)",
+                background: expInfo
+                  ? expInfo.isExpired
+                    ? "rgba(239,68,68,0.08)"
+                    : "rgba(34,197,94,0.08)"
+                  : "rgba(99,102,241,0.08)",
+                border: expInfo
+                  ? expInfo.isExpired
+                    ? "1px solid rgba(239,68,68,0.3)"
+                    : "1px solid rgba(34,197,94,0.3)"
+                  : "1px solid rgba(99,102,241,0.3)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -236,27 +294,42 @@ export default function JwtDecoderPage() {
                 gap: "12px",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                {expInfo.isExpired ? (
-                  <AlertTriangle size={20} color="#f87171" />
-                ) : (
-                  <CheckCircle2 size={20} color="#4ade80" />
-                )}
-                <div>
-                  <div className={`jwt-status-title ${expInfo.isExpired ? "is-expired" : "is-active"}`} style={{ fontSize: "14px", fontWeight: 700 }}>
-                    {expInfo.isExpired ? "Token is EXPIRED" : "Token is ACTIVE (Valid)"}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Expires at: {expInfo.local} ({expInfo.iso})
+              {expInfo ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  {expInfo.isExpired ? (
+                    <AlertTriangle size={20} color="#f87171" />
+                  ) : (
+                    <CheckCircle2 size={20} color="#4ade80" />
+                  )}
+                  <div>
+                    <div className={`jwt-status-title ${expInfo.isExpired ? "is-expired" : "is-active"}`} style={{ fontSize: "14px", fontWeight: 700 }}>
+                      {expInfo.isExpired
+                        ? (locale === "ko" ? "만료된 토큰 (EXPIRED)" : "Token is EXPIRED")
+                        : (locale === "ko" ? "유효한 토큰 (활성)" : "Token is ACTIVE (Valid)")}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                      {locale === "ko" ? "만료 시각:" : "Expires at:"} {expInfo.local} ({expInfo.iso})
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              {iatInfo && (
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <Clock size={14} /> Issued at: {iatInfo.local}
+              ) : (
+                <div className="tool-accent-title" style={{ fontSize: "13px", fontWeight: 600 }}>
+                  {locale === "ko" ? "Bearer 접두사는 자동으로 제거했습니다" : "Bearer prefix was automatically removed"}
                 </div>
               )}
+
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                {expInfo && parsed?.bearerStripped && (
+                  <span className="tool-accent-title" style={{ fontSize: "12px", fontWeight: 600 }}>
+                    {locale === "ko" ? "Bearer 접두사는 자동으로 제거했습니다" : "Bearer prefix was automatically removed"}
+                  </span>
+                )}
+                {iatInfo && (
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <Clock size={14} /> {locale === "ko" ? "발급 시각:" : "Issued at:"} {iatInfo.local}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -271,13 +344,12 @@ export default function JwtDecoderPage() {
                 <button
                   onClick={() => copyToClipboard(tokenInput, "token")}
                   disabled={!tokenInput}
+                  className={`jwt-copy-btn ${copiedSection === "token" ? "is-copied" : ""}`}
                   style={{
                     padding: "4px 10px",
                     borderRadius: "6px",
                     fontSize: "12px",
-                    background: copiedSection === "token" ? "rgba(34,211,168,0.2)" : "rgba(255,255,255,0.06)",
                     border: "1px solid var(--border-subtle)",
-                    color: copiedSection === "token" ? "#34d399" : "var(--text-secondary)",
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
@@ -291,9 +363,14 @@ export default function JwtDecoderPage() {
 
               <textarea
                 rows={16}
+                spellCheck={false}
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste your JWT (eyJhbGciOi...) here..."
+                placeholder={
+                  locale === "ko"
+                    ? "JWT(eyJhbGciOi...) 토큰을 여기에 붙여넣으세요..."
+                    : "Paste your JWT (eyJhbGciOi...) here..."
+                }
                 style={{
                   width: "100%",
                   height: "460px",
@@ -315,12 +392,11 @@ export default function JwtDecoderPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               {parsed && "error" in parsed && (
                 <div
-                  className="glass-card"
+                  className="glass-card tool-error-text"
                   style={{
                     padding: "16px",
                     background: "rgba(239,68,68,0.1)",
                     border: "1px solid rgba(239,68,68,0.3)",
-                    color: "#f87171",
                     display: "flex",
                     alignItems: "center",
                     gap: "10px",
@@ -339,17 +415,16 @@ export default function JwtDecoderPage() {
                   <div className="glass-card" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span className="jwt-header-label" style={{ fontSize: "13px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}>
-                        <Lock size={15} /> HEADER: Algorithm & Token Type
+                        <Lock size={15} /> {locale === "ko" ? "헤더(HEADER): 알고리즘 및 토큰 유형" : "HEADER: Algorithm & Token Type"}
                       </span>
                       <button
                         onClick={() => copyToClipboard(parsed.headerRaw || "", "header")}
+                        className={`jwt-copy-btn ${copiedSection === "header" ? "is-copied" : ""}`}
                         style={{
                           padding: "4px 8px",
                           borderRadius: "6px",
                           fontSize: "11px",
-                          background: copiedSection === "header" ? "rgba(34,211,168,0.2)" : "rgba(255,255,255,0.06)",
                           border: "1px solid var(--border-subtle)",
-                          color: copiedSection === "header" ? "#34d399" : "var(--text-secondary)",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
@@ -357,7 +432,7 @@ export default function JwtDecoderPage() {
                         }}
                       >
                         {copiedSection === "header" ? <Check size={12} /> : <Copy size={12} />}
-                        {copiedSection === "header" ? "Copied" : "Copy"}
+                        {copiedSection === "header" ? (t("jwtDecoder.copied") || "Copied") : (t("jwtDecoder.copy") || "Copy")}
                       </button>
                     </div>
                     <pre
@@ -379,17 +454,16 @@ export default function JwtDecoderPage() {
                   <div className="glass-card" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "8px", flex: 1 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span className="jwt-payload-label" style={{ fontSize: "13px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}>
-                        <FileJson size={15} /> PAYLOAD: Data & Claims
+                        <FileJson size={15} /> {locale === "ko" ? "페이로드(PAYLOAD): 데이터 및 클레임" : "PAYLOAD: Data & Claims"}
                       </span>
                       <button
                         onClick={() => copyToClipboard(parsed.payloadRaw || "", "payload")}
+                        className={`jwt-copy-btn ${copiedSection === "payload" ? "is-copied" : ""}`}
                         style={{
                           padding: "4px 8px",
                           borderRadius: "6px",
                           fontSize: "11px",
-                          background: copiedSection === "payload" ? "rgba(34,211,168,0.2)" : "rgba(255,255,255,0.06)",
                           border: "1px solid var(--border-subtle)",
-                          color: copiedSection === "payload" ? "#34d399" : "var(--text-secondary)",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
@@ -397,7 +471,7 @@ export default function JwtDecoderPage() {
                         }}
                       >
                         {copiedSection === "payload" ? <Check size={12} /> : <Copy size={12} />}
-                        {copiedSection === "payload" ? "Copied" : "Copy"}
+                        {copiedSection === "payload" ? (t("jwtDecoder.copied") || "Copied") : (t("jwtDecoder.copy") || "Copy")}
                       </button>
                     </div>
                     <pre
@@ -420,14 +494,14 @@ export default function JwtDecoderPage() {
                   <div className="glass-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", overflow: "hidden" }}>
                       <span className="jwt-sig-label" style={{ fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap" }}>
-                        SIGNATURE:
+                        {locale === "ko" ? "서명(SIGNATURE):" : "SIGNATURE:"}
                       </span>
                       <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "monospace", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                         {parsed.signature}
                       </span>
                     </div>
                     <span style={{ fontSize: "11px", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-                      Verified on Backend
+                      {locale === "ko" ? "백엔드에서 검증됨" : "Verified on Backend"}
                     </span>
                   </div>
                 </>

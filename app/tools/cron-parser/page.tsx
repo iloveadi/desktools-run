@@ -31,8 +31,140 @@ const CRON_PRESETS = [
   { key: "cronParser.presetFirstOfMonth", label: "1st of every month", expr: "0 0 1 * *" },
 ];
 
-// Translate cron expression to human description for active locale
-function parseCronToDescription(expr: string, locale: string = "en") {
+// Parse a single cron field into a sorted Set of allowed integers
+function parseCronField(
+  raw: string,
+  minVal: number,
+  maxVal: number,
+  fieldName: string,
+  isDow: boolean = false,
+  locale: string = "en"
+): { values: Set<number> | null; error: string | null } {
+  const token = raw.trim().toUpperCase();
+  const isKo = locale === "ko";
+  if (!token) {
+    return {
+      values: null,
+      error: isKo ? `${fieldName} 필드가 비어 있습니다.` : `${fieldName} field is empty.`,
+    };
+  }
+
+  const dowAliases: Record<string, number> = {
+    SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6,
+  };
+  const monAliases: Record<string, number> = {
+    JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6,
+    JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
+  };
+
+  const rangeMsg = isKo
+    ? `${fieldName}은(는) ${minVal}~${maxVal} 사이여야 합니다.`
+    : `${fieldName} must be between ${minVal} and ${maxVal}.`;
+
+  const resolveAtom = (s: string): number | null => {
+    if (isDow && s in dowAliases) return dowAliases[s];
+    if (!isDow && minVal === 1 && maxVal === 12 && s in monAliases) return monAliases[s];
+    if (!/^\d+$/.test(s)) return null;
+    const n = parseInt(s, 10);
+    if (isDow && n === 7) return 7;
+    if (n < minVal || n > maxVal) return null;
+    return n;
+  };
+
+  const values = new Set<number>();
+  const parts = token.split(",");
+
+  for (const part of parts) {
+    if (!part) {
+      return {
+        values: null,
+        error: isKo
+          ? `${fieldName} 필드('${raw}')에 빈 목록 항목이 있습니다.`
+          : `Empty list item in ${fieldName} field ('${raw}').`,
+      };
+    }
+
+    const slashParts = part.split("/");
+    if (slashParts.length > 2) {
+      return {
+        values: null,
+        error: isKo
+          ? `${fieldName} 필드('${part}') 형식이 올바르지 않습니다.`
+          : `Invalid syntax in ${fieldName} field ('${part}').`,
+      };
+    }
+
+    const rangePart = slashParts[0];
+    let step = 1;
+    if (slashParts.length === 2) {
+      if (!/^\d+$/.test(slashParts[1])) {
+        return {
+          values: null,
+          error: isKo
+            ? `${fieldName} 필드의 간격('${slashParts[1]}')은 숫자여야 합니다.`
+            : `Step value '${slashParts[1]}' in ${fieldName} must be a number.`,
+        };
+      }
+      step = parseInt(slashParts[1], 10);
+      if (step < 1) {
+        return {
+          values: null,
+          error: isKo
+            ? `${fieldName} 필드의 간격(${step})은 1 이상이어야 합니다.`
+            : `Step value (${step}) in ${fieldName} must be at least 1.`,
+        };
+      }
+    }
+
+    let start: number;
+    let end: number;
+
+    if (rangePart === "*") {
+      start = minVal;
+      end = isDow ? 6 : maxVal;
+    } else if (rangePart.includes("-")) {
+      const bounds = rangePart.split("-");
+      if (bounds.length !== 2) {
+        return {
+          values: null,
+          error: isKo
+            ? `${fieldName} 필드의 범위('${rangePart}')가 올바르지 않습니다.`
+            : `Invalid range '${rangePart}' in ${fieldName}.`,
+        };
+      }
+      const s = resolveAtom(bounds[0]);
+      const e = resolveAtom(bounds[1]);
+      if (s === null || e === null) {
+        return { values: null, error: rangeMsg };
+      }
+      if (s > e) {
+        return {
+          values: null,
+          error: isKo
+            ? `${fieldName} 필드의 시작값(${s})이 끝값(${e})보다 큽니다.`
+            : `Range start (${s}) is greater than end (${e}) in ${fieldName}.`,
+        };
+      }
+      start = s;
+      end = e;
+    } else {
+      const single = resolveAtom(rangePart);
+      if (single === null) {
+        return { values: null, error: rangeMsg };
+      }
+      start = single;
+      end = slashParts.length === 2 ? (isDow ? 6 : maxVal) : single;
+    }
+
+    for (let v = start; v <= end; v += step) {
+      values.add(isDow && v === 7 ? 0 : v);
+    }
+  }
+
+  return { values, error: null };
+}
+
+function validateAllCronFields(expr: string, locale: string) {
   const parts = expr.trim().split(/\s+/);
   if (parts.length !== 5) {
     const invalidMsg: Record<string, string> = {
@@ -43,118 +175,262 @@ function parseCronToDescription(expr: string, locale: string = "en") {
       zh: "无效的 Cron 表达式。必须包含 5 个字段（分 时 日 月 星期）。",
       fr: "Expression Cron non valide. Doit contenir exactement 5 champs (minute heure jour mois jour_semaine).",
     };
-    return { isValid: false, text: invalidMsg[locale] || invalidMsg.en };
+    return { valid: false as const, error: invalidMsg[locale] || invalidMsg.en, parts: null };
   }
 
-  const [min, hour, dom, month, dow] = parts;
+  const [minStr, hourStr, domStr, monthStr, dowStr] = parts;
+  const fMin = parseCronField(minStr, 0, 59, locale === "ko" ? "분" : "Minute", false, locale);
+  if (fMin.error || !fMin.values) return { valid: false as const, error: fMin.error!, parts: null };
 
-  if (min.startsWith("*/") && hour === "*" && dom === "*" && dow === "*") {
-    const interval = min.split("/")[1];
-    const map: Record<string, string> = {
-      en: `Every ${interval} minutes`,
-      ko: `${interval}분마다 실행`,
-      ja: `${interval}分ごとに実行`,
-      es: `Cada ${interval} minutos`,
-      zh: `每 ${interval} 分钟执行一次`,
-      fr: `Toutes les ${interval} minutes`,
-    };
-    return { isValid: true, text: map[locale] || map.en };
-  }
+  const fHour = parseCronField(hourStr, 0, 23, locale === "ko" ? "시" : "Hour", false, locale);
+  if (fHour.error || !fHour.values) return { valid: false as const, error: fHour.error!, parts: null };
 
-  if (min === "0" && hour === "*" && dom === "*" && dow === "*") {
-    const map: Record<string, string> = {
-      en: `At minute 0 of every hour`,
-      ko: `매 시간 정각(0분)마다 실행`,
-      ja: `毎時 0 分に実行`,
-      es: `En el minuto 0 de cada hora`,
-      zh: `每小时 0 分时执行`,
-      fr: `À la minute 0 de chaque heure`,
-    };
-    return { isValid: true, text: map[locale] || map.en };
-  }
+  const fDom = parseCronField(domStr, 1, 31, locale === "ko" ? "일" : "Day of Month", false, locale);
+  if (fDom.error || !fDom.values) return { valid: false as const, error: fDom.error!, parts: null };
 
-  if (min === "0" && hour !== "*" && dom === "*" && dow === "*") {
-    const formattedHour = hour.padStart(2, "0");
-    const map: Record<string, string> = {
-      en: `Every day at ${formattedHour}:00`,
-      ko: `매일 ${hour}시 정각에 실행`,
-      ja: `毎日 ${hour}:00 に実行`,
-      es: `Todos los días a las ${formattedHour}:00`,
-      zh: `每天 ${hour}:00 执行`,
-      fr: `Chaque jour à ${formattedHour}:00`,
-    };
-    return { isValid: true, text: map[locale] || map.en };
-  }
+  const fMon = parseCronField(monthStr, 1, 12, locale === "ko" ? "월" : "Month", false, locale);
+  if (fMon.error || !fMon.values) return { valid: false as const, error: fMon.error!, parts: null };
 
-  const weekdaysMap: Record<string, string[]> = {
-    en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    ko: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"],
-    ja: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
-    es: ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"],
-    zh: ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"],
-    fr: ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"],
-  };
-
-  const dayList = weekdaysMap[locale] || weekdaysMap.en;
-
-  if (min === "0" && hour !== "*" && dow !== "*") {
-    const dayName = dayList[parseInt(dow)] || dow;
-    const formattedHour = hour.padStart(2, "0");
-    const map: Record<string, string> = {
-      en: `At ${formattedHour}:00 on ${dayName}`,
-      ko: `매주 ${dayName} ${hour}시 정각에 실행`,
-      ja: `毎週${dayName}の ${hour}:00 に実行`,
-      es: `Cada ${dayName} a las ${formattedHour}:00`,
-      zh: `每周${dayName} ${hour}:00 执行`,
-      fr: `Chaque ${dayName} à ${formattedHour}:00`,
-    };
-    return { isValid: true, text: map[locale] || map.en };
-  }
+  const fDow = parseCronField(dowStr, 0, 7, locale === "ko" ? "요일" : "Day of Week", true, locale);
+  if (fDow.error || !fDow.values) return { valid: false as const, error: fDow.error!, parts: null };
 
   return {
-    isValid: true,
-    text: `[Min: ${min}, Hour: ${hour}, Day: ${dom}, Month: ${month}, Weekday: ${dow}]`,
+    valid: true as const,
+    error: null,
+    parts: { minStr, hourStr, domStr, monthStr, dowStr, fMin, fHour, fDom, fMon, fDow },
   };
 }
 
-// Compute next 5 run times
-function calculateNextRuns(expr: string, count: number = 5): Date[] {
-  const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5) return [];
-
-  const [minStr, hourStr, domStr, monthStr, dowStr] = parts;
-  const runs: Date[] = [];
-  let curr = new Date();
-  curr.setSeconds(0, 0);
-
-  // Search ahead up to 10,000 minutes
-  for (let i = 1; i <= 10000 && runs.length < count; i++) {
-    curr = new Date(curr.getTime() + 60 * 1000);
-
-    const m = curr.getMinutes();
-    const h = curr.getHours();
-    const dom = curr.getDate();
-    const mon = curr.getMonth() + 1;
-    const dow = curr.getDay();
-
-    const matchMin =
-      minStr === "*" ||
-      (minStr.startsWith("*/") && m % parseInt(minStr.split("/")[1]) === 0) ||
-      minStr.split(",").includes(String(m));
-    const matchHour =
-      hourStr === "*" ||
-      (hourStr.startsWith("*/") && h % parseInt(hourStr.split("/")[1]) === 0) ||
-      hourStr.split(",").includes(String(h));
-    const matchDom = domStr === "*" || domStr.split(",").includes(String(dom));
-    const matchMon = monthStr === "*" || monthStr.split(",").includes(String(mon));
-    const matchDow = dowStr === "*" || dowStr.split(",").includes(String(dow));
-
-    if (matchMin && matchHour && matchDom && matchMon && matchDow) {
-      runs.push(new Date(curr));
-    }
+// Translate cron expression to human description for active locale
+function parseCronToDescription(expr: string, locale: string = "en") {
+  const validated = validateAllCronFields(expr, locale);
+  if (!validated.valid || !validated.parts) {
+    return { isValid: false, text: validated.error };
   }
 
-  return runs;
+  const { minStr, hourStr, domStr, monthStr, dowStr } = validated.parts;
+
+  // Korean natural description
+  if (locale === "ko") {
+    const koDays = ["일", "월", "화", "수", "목", "금", "토"];
+    const koDaysFull = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+
+    const formatDowKo = (s: string): string => {
+      const u = s.trim().toUpperCase();
+      if (u === "*") return "";
+      if (u === "1-5" || u === "MON-FRI") return "평일(월~금)";
+      if (u === "0,6" || u === "6,0" || u === "6,7" || u === "7,6") return "주말(토·일)";
+      if (/^\d-\d$/.test(u)) {
+        const [a, b] = u.split("-").map((n) => koDays[parseInt(n, 10) % 7]);
+        return `${a}~${b}요일`;
+      }
+      if (/^\d+$/.test(u)) {
+        return `매주 ${koDaysFull[parseInt(u, 10) % 7]}`;
+      }
+      return `매주 ${u
+        .split(",")
+        .map((x) => (/^\d+$/.test(x) ? koDays[parseInt(x, 10) % 7] : x))
+        .join("·")}요일`;
+    };
+
+    const formatMonthKo = (s: string): string => {
+      if (s === "*") return "";
+      if (s.startsWith("*/")) return `${s.slice(2)}개월마다`;
+      if (s.includes("-")) {
+        const [a, b] = s.split("-");
+        return `${a}월부터 ${b}월까지`;
+      }
+      return `${s}월`;
+    };
+
+    const formatDomKo = (s: string): string => {
+      if (s === "*") return "";
+      if (s.startsWith("*/")) return `${s.slice(2)}일마다`;
+      if (s.includes("-")) {
+        const [a, b] = s.split("-");
+        return `${a}일부터 ${b}일까지`;
+      }
+      return monthStr === "*" ? `매월 ${s}일` : `${s}일`;
+    };
+
+    const formatHourKo = (s: string): string => {
+      if (s === "*") return "";
+      if (s.startsWith("*/")) return `${s.slice(2)}시간마다`;
+      if (s.includes("/") && s.includes("-")) {
+        const [rng, st] = s.split("/");
+        const [a, b] = rng.split("-");
+        return `${a}시부터 ${b}시까지 ${st}시간마다`;
+      }
+      if (s.includes("-")) {
+        const [a, b] = s.split("-");
+        return `${a}시부터 ${b}시까지`;
+      }
+      return `${s}시`;
+    };
+
+    const formatMinKo = (s: string, hasHour: boolean): string => {
+      if (s === "*") return hasHour ? "매분 실행" : "매분마다 실행";
+      if (s === "0") return hasHour ? "정각에 실행" : "매 시간 정각(0분)마다 실행";
+      if (s.startsWith("*/")) return `${s.slice(2)}분마다 실행`;
+      if (s.includes("/") && s.includes("-")) {
+        const [rng, st] = s.split("/");
+        const [a, b] = rng.split("-");
+        return `${a}~${b}분 사이 ${st}분마다 실행`;
+      }
+      if (s.includes("-")) {
+        const [a, b] = s.split("-");
+        return `${a}~${b}분에 실행`;
+      }
+      return `${s}분에 실행`;
+    };
+
+    const mPart = formatMonthKo(monthStr);
+    const dPart = formatDomKo(domStr);
+    const wPart = formatDowKo(dowStr);
+    const hPart = formatHourKo(hourStr);
+    const minPart = formatMinKo(minStr, hourStr !== "*");
+
+    const dateParts = [mPart, dPart, wPart].filter(Boolean);
+    const datePrefix =
+      dateParts.length > 0
+        ? dateParts.join(" ")
+        : hourStr !== "*"
+        ? "매일"
+        : "";
+
+    const combined = [datePrefix, hPart, minPart].filter(Boolean).join(" ");
+    return { isValid: true, text: combined };
+  }
+
+  // English & other locales natural description
+  const enDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const describeField = (s: string, unit: string, isDowField: boolean = false): string => {
+    if (s === "*") return "";
+    if (isDowField && (s === "1-5" || s.toUpperCase() === "MON-FRI")) return "on weekdays (Mon–Fri)";
+    if (isDowField && (s === "0,6" || s === "6,0" || s === "6,7")) return "on weekends (Sat–Sun)";
+    if (s.startsWith("*/")) return `every ${s.slice(2)} ${unit}s`;
+    if (s.includes("-")) {
+      const [a, b] = s.split("-");
+      if (isDowField && /^\d+$/.test(a) && /^\d+$/.test(b)) {
+        return `on ${enDays[parseInt(a, 10) % 7]}–${enDays[parseInt(b, 10) % 7]}`;
+      }
+      return `${unit} ${a} through ${b}`;
+    }
+    if (isDowField && /^\d+$/.test(s)) return `on ${enDays[parseInt(s, 10) % 7]}`;
+    return `at ${unit} ${s}`;
+  };
+
+  if (minStr === "*" && hourStr === "*" && domStr === "*" && monthStr === "*" && dowStr === "*") {
+    return { isValid: true, text: "Every minute" };
+  }
+  if (minStr.startsWith("*/") && hourStr === "*" && domStr === "*" && monthStr === "*" && dowStr === "*") {
+    return { isValid: true, text: `Every ${minStr.slice(2)} minutes` };
+  }
+  if (minStr === "0" && hourStr === "*" && domStr === "*" && monthStr === "*" && dowStr === "*") {
+    return { isValid: true, text: "At minute 0 of every hour" };
+  }
+
+  const enParts = [
+    minStr === "0" ? "At :00" : describeField(minStr, "minute") || "every minute",
+    hourStr !== "*" ? describeField(hourStr, "hour") : "",
+    domStr !== "*" ? describeField(domStr, "day") : "",
+    monthStr !== "*" ? describeField(monthStr, "month") : "",
+    dowStr !== "*" ? describeField(dowStr, "weekday", true) : "",
+  ].filter(Boolean);
+
+  return { isValid: true, text: enParts.join(", ") };
+}
+
+// Compute next 5 run times in KST (Asia/Seoul, UTC+9)
+function calculateNextRuns(
+  expr: string,
+  count: number = 5,
+  locale: string = "en"
+): { runs: Date[]; error: string | null } {
+  const validated = validateAllCronFields(expr, locale);
+  if (!validated.valid || !validated.parts) {
+    return { runs: [], error: validated.error };
+  }
+
+  const { domStr, dowStr, fMin, fHour, fDom, fMon, fDow } = validated.parts;
+
+  const sortedMins = Array.from(fMin.values!).sort((a, b) => a - b);
+  const sortedHours = Array.from(fHour.values!).sort((a, b) => a - b);
+  const isDomWildcard = domStr.trim() === "*";
+  const isDowWildcard = dowStr.trim() === "*";
+
+  // Work in KST wall-clock space by shifting UTC epoch by +9 hours
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  const nowKst = new Date(Date.now() + KST_OFFSET_MS);
+  nowKst.setUTCSeconds(0, 0);
+  const startKstMs = nowKst.getTime() + 60 * 1000; // start from next minute
+
+  let year = nowKst.getUTCFullYear();
+  let month = nowKst.getUTCMonth() + 1;
+  let day = nowKst.getUTCDate();
+
+  const runs: Date[] = [];
+  const maxYearsToSearch = 8; // handles leap years (Feb 29) cleanly
+  const startYear = year;
+
+  // Iterate day-by-day in KST calendar (at most ~2922 days, < 1ms)
+  while (runs.length < count && year <= startYear + maxYearsToSearch) {
+    if (!fMon.values!.has(month)) {
+      day = 1;
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+      continue;
+    }
+
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    if (day > daysInMonth) {
+      day = 1;
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+      continue;
+    }
+
+    const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const domMatch = fDom.values!.has(day);
+    const dowMatch = fDow.values!.has(dow);
+    const dayMatches =
+      !isDomWildcard && !isDowWildcard
+        ? domMatch || dowMatch
+        : domMatch && dowMatch;
+
+    if (dayMatches) {
+      for (const h of sortedHours) {
+        for (const m of sortedMins) {
+          const candidateKstMs = Date.UTC(year, month - 1, day, h, m, 0, 0);
+          if (candidateKstMs >= startKstMs) {
+            runs.push(new Date(candidateKstMs - KST_OFFSET_MS));
+            if (runs.length >= count) break;
+          }
+        }
+        if (runs.length >= count) break;
+      }
+    }
+
+    day++;
+  }
+
+  if (runs.length === 0) {
+    return {
+      runs: [],
+      error:
+        locale === "ko"
+          ? "해당 조건(예: 존재하지 않는 날짜 조합)에 맞는 실행 시각을 찾지 못했습니다."
+          : "No valid execution dates matched within the search range (e.g., impossible date combination).",
+    };
+  }
+
+  return { runs, error: null };
 }
 
 export default function CronParserPage() {
@@ -171,7 +447,10 @@ export default function CronParserPage() {
   const [bDow, setBDow] = useState("*");
 
   const parsedInfo = useMemo(() => parseCronToDescription(cronInput, locale), [cronInput, locale]);
-  const nextRuns = useMemo(() => calculateNextRuns(cronInput, 5), [cronInput]);
+  const { runs: nextRuns, error: nextRunsError } = useMemo(
+    () => calculateNextRuns(cronInput, 5, locale),
+    [cronInput, locale]
+  );
 
   const copyToClipboard = useCallback(() => {
     navigator.clipboard.writeText(cronInput);
@@ -249,17 +528,17 @@ export default function CronParserPage() {
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: "24px" }}>
           {/* Presets Bar */}
           <div className="glass-card" style={{ padding: "12px 18px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)", marginRight: "4px" }}>Presets:</span>
+            <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)", marginRight: "4px" }}>
+              {locale === "ko" ? "프리셋:" : "Presets:"}
+            </span>
             {CRON_PRESETS.map((p) => (
               <button
                 key={p.expr}
                 onClick={() => applyPreset(p.expr)}
+                className={`regex-preset-btn ${cronInput === p.expr ? "is-active" : ""}`}
                 style={{
                   padding: "6px 12px",
                   borderRadius: "6px",
-                  background: cronInput === p.expr ? "rgba(99,102,241,0.25)" : "rgba(255,255,255,0.04)",
-                  border: cronInput === p.expr ? "1px solid rgba(99,102,241,0.6)" : "1px solid var(--border-subtle)",
-                  color: cronInput === p.expr ? "#a5b4fc" : "var(--text-secondary)",
                   fontSize: "12px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -278,12 +557,12 @@ export default function CronParserPage() {
               </label>
               <button
                 onClick={copyToClipboard}
+                className={`tool-small-action ${copied ? "is-copied" : ""}`}
                 style={{
                   padding: "6px 12px",
                   borderRadius: "6px",
                   background: copied ? "rgba(34,211,168,0.2)" : "rgba(99,102,241,0.15)",
                   border: "1px solid var(--border-subtle)",
-                  color: copied ? "#34d399" : "#818cf8",
                   fontSize: "12px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -329,7 +608,7 @@ export default function CronParserPage() {
               }}
             >
               <Sparkles size={20} color={parsedInfo.isValid ? "#818cf8" : "#f87171"} />
-              <div style={{ fontSize: "15px", fontWeight: 700, color: parsedInfo.isValid ? "var(--text-primary)" : "#f87171" }}>
+              <div className={parsedInfo.isValid ? "" : "tool-error-text"} style={{ fontSize: "15px", fontWeight: 700, color: parsedInfo.isValid ? "var(--text-primary)" : undefined }}>
                 {parsedInfo.text}
               </div>
             </div>
@@ -344,8 +623,8 @@ export default function CronParserPage() {
               </h3>
 
               {nextRuns.length === 0 ? (
-                <div style={{ color: "var(--text-muted)", fontSize: "13px", padding: "20px 0" }}>
-                  {t("cronParser.noFutureRuns") || "No upcoming runs matched within search horizon."}
+                <div className={nextRunsError ? "tool-error-text" : ""} style={{ color: nextRunsError ? undefined : "var(--text-muted)", fontSize: "13px", padding: "20px 0", fontWeight: nextRunsError ? 600 : 400 }}>
+                  {nextRunsError || t("cronParser.noFutureRuns") || "No upcoming runs matched within search horizon."}
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -364,8 +643,10 @@ export default function CronParserPage() {
                         fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
-                      <span style={{ color: "#818cf8", fontWeight: 700 }}>#{idx + 1}</span>
-                      <span style={{ color: "var(--text-primary)" }}>{date.toLocaleString()}</span>
+                      <span className="tool-accent-title" style={{ fontWeight: 700 }}>#{idx + 1}</span>
+                      <span style={{ color: "var(--text-primary)" }}>
+                        {date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+                      </span>
                       <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                         {date.toISOString().replace("T", " ").substring(0, 19)} UTC
                       </span>

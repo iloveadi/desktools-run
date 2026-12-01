@@ -21,6 +21,8 @@ export const translations: Record<Locale, Translations> = {
   // ── English ────────────────────────────────────────────────
   en: {
     // ── Missing Tool Keys Patch (EN) ──────
+    "jwtDecoder.copied": "Copied!",
+    "cronParser.copied": "Copied!",
     "pdfCompress.dropHint": "Select a PDF file to reduce size without server uploads.",
     "pdfCompress.badgeRecommended": "Best Balance (~50% OFF)",
     "pdfCompress.badgeHigh": "Max Size Reduction",
@@ -1294,6 +1296,8 @@ export const translations: Record<Locale, Translations> = {
   // ── Korean ─────────────────────────────────────────────────
   ko: {
     // ── Missing Tool Keys Patch (KO) ──────
+    "jwtDecoder.copied": "복사됨",
+    "cronParser.copied": "복사됨",
     "pdfCompress.dropHint": "서버 업로드 없이 용량을 줄일 PDF 파일을 선택하세요.",
     "pdfCompress.badgeRecommended": "균형 추천 (~50% 절감)",
     "pdfCompress.badgeHigh": "최대 용량 절감",
@@ -2566,6 +2570,8 @@ export const translations: Record<Locale, Translations> = {
   // ── Japanese ───────────────────────────────────────────────
   ja: {
     // ── Missing Tool Keys Patch (JA) ──────
+    "jwtDecoder.copied": "コピーしました",
+    "cronParser.copied": "コピーしました",
     "pdfCompress.dropHint": "サーバーへアップロードせずにサイズを縮小するPDFを選択してください。",
     "pdfCompress.badgeRecommended": "バランス推奨 (~50%削減)",
     "pdfCompress.badgeHigh": "最大サイズ削減",
@@ -3744,6 +3750,8 @@ export const translations: Record<Locale, Translations> = {
   // ── Spanish ────────────────────────────────────────────────
   es: {
     // ── Missing Tool Keys Patch (ES) ──────
+    "jwtDecoder.copied": "¡Copiado!",
+    "cronParser.copied": "¡Copiado!",
     "pdfCompress.dropHint": "Selecciona un archivo PDF para reducir su tamaño sin subirlo al servidor.",
     "pdfCompress.badgeRecommended": "Mejor equilibrio (~50% menos)",
     "pdfCompress.badgeHigh": "Máxima reducción",
@@ -4943,6 +4951,8 @@ export const translations: Record<Locale, Translations> = {
   // ── Chinese ────────────────────────────────────────────────
   zh: {
     // ── Missing Tool Keys Patch (ZH) ──────
+    "jwtDecoder.copied": "已复制",
+    "cronParser.copied": "已复制",
     "pdfCompress.dropHint": "选择要缩减体积的 PDF 文件，无需上传至服务器。",
     "pdfCompress.badgeRecommended": "最佳平衡（约省 50%）",
     "pdfCompress.badgeHigh": "最大体积缩减",
@@ -6079,6 +6089,8 @@ export const translations: Record<Locale, Translations> = {
   // ── French ─────────────────────────────────────────────────
   fr: {
     // ── Missing Tool Keys Patch (FR) ──────
+    "jwtDecoder.copied": "Copié !",
+    "cronParser.copied": "Copié !",
     "pdfCompress.dropHint": "Sélectionnez un fichier PDF pour réduire sa taille sans envoi sur serveur.",
     "pdfCompress.badgeRecommended": "Meilleur équilibre (~50%)",
     "pdfCompress.badgeHigh": "Réduction maximale",

@@ -2,9 +2,9 @@ import ToolJsonLd from "@/components/common/ToolJsonLd";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Cron Expression Parser & Schedule Generator Online — Human Translator | desktools.run",
+  title: "크론 표현식 해석기 & 스케줄 생성기 — 실시간 Cron 실행 시각 계산 | desktools.run",
   description:
-    "Parse cron expressions into plain human-readable language and calculate next execution times in real-time. Interactive cron builder with full 5-field crontab support. 100% free and client-side.",
+    "크론(Cron) 표현식이 언제 실행되는지 자연어 한국어로 쉽게 해석하고 다음 실행 시각 5회를 실시간으로 계산하세요. 5필드 crontab 빌더 지원, 100% 무료 클라이언트 처리.",
   keywords: [
     "cron parser",
     "cron expression generator",
@@ -22,8 +22,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     url: "https://desktools.run/tools/cron-parser/",
-    title: "Cron Expression Parser & Schedule Generator | desktools.run",
-    description: "Translate cron expressions into human language and calculate future execution dates.",
+    title: "크론 표현식 해석기 & 스케줄 생성기 | desktools.run",
+    description: "크론 표현식을 사람이 읽기 쉬운 문장으로 해석하고 다음 실행 시각을 실시간으로 계산합니다.",
     type: "website",
     siteName: "desktools.run",
     images: [
@@ -31,14 +31,14 @@ export const metadata: Metadata = {
         url: "/og-banner.jpg",
         width: 1200,
         height: 630,
-        alt: "Cron Expression Parser & Generator — desktools.run",
+        alt: "크론 표현식 해석기 & 스케줄 생성기 — desktools.run",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cron Expression Parser & Schedule Generator | desktools.run",
-    description: "Translate cron expressions into plain language and calculate next execution schedules.",
+    title: "크론 표현식 해석기 & 스케줄 생성기 | desktools.run",
+    description: "크론 표현식을 사람이 읽기 쉬운 문장으로 해석하고 다음 실행 시각을 실시간으로 계산합니다.",
     images: ["/og-banner.jpg"],
   },
 };
@@ -51,8 +51,8 @@ export default function Layout({
   return (
     <>
       <ToolJsonLd
-        title="Cron Expression Parser"
-        description="Parse cron expressions, generate human descriptions, and calculate next execution times."
+        title="크론 표현식 해석기"
+        description="크론 표현식이 언제 실행되는지 사람이 읽을 수 있게 보여 주고 다음 실행 시각을 계산합니다."
         toolUrl="https://desktools.run/tools/cron-parser/"
       />
       {children}
