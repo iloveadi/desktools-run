@@ -59,6 +59,7 @@ export default function ImageResizerPage() {
   const [targetHeight, setTargetHeight] = useState<number>(0);
   const [lockAspect, setLockAspect] = useState<boolean>(true);
   const [activePercent, setActivePercent] = useState<number | null>(null);
+  const [activePreset, setActivePreset] = useState<{ w: number; h: number } | null>(null);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("image/jpeg");
   const [quality, setQuality] = useState<number>(90);
 
@@ -142,6 +143,7 @@ export default function ImageResizerPage() {
 
   const handleWidthChange = (val: number) => {
     setActivePercent(null);
+    setActivePreset(null);
     setTargetWidth(val);
     if (lockAspect && origWidth > 0 && origHeight > 0) {
       const ratio = origHeight / origWidth;
@@ -151,6 +153,7 @@ export default function ImageResizerPage() {
 
   const handleHeightChange = (val: number) => {
     setActivePercent(null);
+    setActivePreset(null);
     setTargetHeight(val);
     if (lockAspect && origWidth > 0 && origHeight > 0) {
       const ratio = origWidth / origHeight;
@@ -160,6 +163,7 @@ export default function ImageResizerPage() {
 
   const applyPercent = (pct: number) => {
     if (origWidth === 0 || origHeight === 0) return;
+    setActivePreset(null);
     setActivePercent(pct);
     setTargetWidth(Math.max(1, Math.round((origWidth * pct) / 100)));
     setTargetHeight(Math.max(1, Math.round((origHeight * pct) / 100)));
@@ -167,9 +171,16 @@ export default function ImageResizerPage() {
 
   const applyPrintPreset = (w: number, h: number) => {
     setActivePercent(null);
-    setLockAspect(false);
-    setTargetWidth(w);
-    setTargetHeight(h);
+    if (lockAspect && origWidth > 0 && origHeight > 0) {
+      setActivePreset({ w, h });
+      const scale = Math.min(w / origWidth, h / origHeight);
+      setTargetWidth(Math.max(1, Math.round(origWidth * scale)));
+      setTargetHeight(Math.max(1, Math.round(origHeight * scale)));
+    } else {
+      setActivePreset(null);
+      setTargetWidth(w);
+      setTargetHeight(h);
+    }
   };
 
   useEffect(() => {
@@ -198,6 +209,10 @@ export default function ImageResizerPage() {
         if (activePercent !== null) {
           itemW = Math.max(1, Math.round((item.origWidth * activePercent) / 100));
           itemH = Math.max(1, Math.round((item.origHeight * activePercent) / 100));
+        } else if (activePreset && lockAspect && item.origWidth > 0 && item.origHeight > 0) {
+          const scale = Math.min(activePreset.w / item.origWidth, activePreset.h / item.origHeight);
+          itemW = Math.max(1, Math.round(item.origWidth * scale));
+          itemH = Math.max(1, Math.round(item.origHeight * scale));
         } else if (lockAspect && item.origWidth > 0 && item.origHeight > 0) {
           itemW = Math.max(1, targetWidth);
           itemH = Math.max(1, Math.round(itemW * (item.origHeight / item.origWidth)));
@@ -250,7 +265,7 @@ export default function ImageResizerPage() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [images.map((i) => i.id).join(","), targetWidth, targetHeight, lockAspect, activePercent, outputFormat, quality]);
+  }, [images.map((i) => i.id).join(","), targetWidth, targetHeight, lockAspect, activePercent, activePreset, outputFormat, quality]);
 
   const getResizedFilename = (item: ResizerImageItem) => {
     const ext = outputFormat === "image/png" ? "png" : outputFormat === "image/jpeg" ? "jpg" : "webp";
@@ -337,6 +352,7 @@ export default function ImageResizerPage() {
     setTargetWidth(0);
     setTargetHeight(0);
     setActivePercent(null);
+    setActivePreset(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (addMoreInputRef.current) addMoreInputRef.current.value = "";
   };
@@ -835,7 +851,10 @@ export default function ImageResizerPage() {
                   </label>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "6px" }}>
                     {PRINT_PRESETS.map((preset) => {
-                      const isActive = !activePercent && targetWidth === preset.w && targetHeight === preset.h;
+                      const isActive =
+                        !activePercent &&
+                        ((activePreset && activePreset.w === preset.w && activePreset.h === preset.h) ||
+                          (!activePreset && targetWidth === preset.w && targetHeight === preset.h));
                       return (
                         <button
                           key={preset.id}
@@ -859,6 +878,15 @@ export default function ImageResizerPage() {
                       );
                     })}
                   </div>
+                  <p style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "6px", lineHeight: 1.4 }}>
+                    {lockAspect
+                      ? locale === "ko"
+                        ? "종횡비 고정 ON: 프리셋 규격 안에 비율 왜곡 없이 맞춰집니다."
+                        : "Aspect lock ON: Fits inside preset bounds without distortion."
+                      : locale === "ko"
+                        ? "종횡비 고정 OFF: 프리셋의 정확한 픽셀(가로×세로)로 변환됩니다."
+                        : "Aspect lock OFF: Resizes to exact preset pixel dimensions."}
+                  </p>
                 </div>
 
                 <div>

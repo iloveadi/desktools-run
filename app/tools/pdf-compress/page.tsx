@@ -337,16 +337,6 @@ export default function PdfCompressPage() {
         url,
         savings,
       });
-
-      // Trigger automatic download
-      const name = outputFilename.endsWith(".pdf") ? outputFilename : `${outputFilename}.pdf`;
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", name);
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
     } catch (err: any) {
       console.error("PDF Compression Critical Error:", {
         message: err?.message,
