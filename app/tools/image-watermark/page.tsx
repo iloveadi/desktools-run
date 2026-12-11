@@ -674,7 +674,7 @@ export default function ImageWatermarkPage() {
                     {t("imageWatermark.position")}
                   </label>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "6px" }}>
                     <button
                       onClick={() => setPosition("tile")}
                       style={{
@@ -686,7 +686,7 @@ export default function ImageWatermarkPage() {
                         fontSize: "11.5px",
                         fontWeight: 600,
                         cursor: "pointer",
-                        gridColumn: "span 3",
+                        gridColumn: "span 2",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -698,15 +698,14 @@ export default function ImageWatermarkPage() {
                     </button>
 
                     {[
-                      { id: "top-left", label: "↖ Top Left" },
-                      { id: "center", label: "• Center" },
-                      { id: "top-right", label: "↗ Top Right" },
-                      { id: "bottom-left", label: "↙ Bottom Left" },
-                      { id: "center", label: "Center" },
-                      { id: "bottom-right", label: "↘ Bottom Right" },
-                    ].map((pos, idx) => (
+                      { id: "top-left", label: locale === "ko" ? "↖ 좌측 상단" : "↖ Top Left" },
+                      { id: "top-right", label: locale === "ko" ? "↗ 우측 상단" : "↗ Top Right" },
+                      { id: "center", label: locale === "ko" ? "• 정중앙" : "• Center", span: 2 },
+                      { id: "bottom-left", label: locale === "ko" ? "↙ 좌측 하단" : "↙ Bottom Left" },
+                      { id: "bottom-right", label: locale === "ko" ? "↘ 우측 하단" : "↘ Bottom Right" },
+                    ].map((pos) => (
                       <button
-                        key={idx}
+                        key={pos.id}
                         onClick={() => setPosition(pos.id as PositionMode)}
                         style={{
                           padding: "6px",
@@ -717,6 +716,7 @@ export default function ImageWatermarkPage() {
                           fontSize: "11px",
                           fontWeight: 600,
                           cursor: "pointer",
+                          gridColumn: pos.span ? `span ${pos.span}` : undefined,
                         }}
                       >
                         {pos.label}

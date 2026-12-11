@@ -17,59 +17,114 @@ import {
   Download,
   RotateCcw,
   Sparkles,
+  Plus,
+  Trash2,
+  Archive,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ToolGuide from "@/components/common/ToolGuide";
 import { useLocale } from "@/lib/context/LocaleContext";
+import { createZip } from "@/lib/zip";
 
 type OutputFormat = "image/png" | "image/jpeg" | "image/webp";
+
+interface ResizerImageItem {
+  id: string;
+  file: File;
+  name: string;
+  src: string;
+  origWidth: number;
+  origHeight: number;
+  origSize: number;
+  targetWidth: number;
+  targetHeight: number;
+  resizedBlob: Blob | null;
+  resizedUrl: string;
+  resizedSize: number;
+}
+
+const PRINT_PRESETS = [
+  { id: "a4-150", label: "A4 150 DPI", sub: "1240×1754", w: 1240, h: 1754 },
+  { id: "a4-300", label: "A4 300 DPI", sub: "2480×3508", w: 2480, h: 3508 },
+  { id: "4x6-300", label: "4×6\" 300 DPI", sub: "1200×1800", w: 1200, h: 1800 },
+  { id: "fhd", label: "FHD 16:9", sub: "1920×1080", w: 1920, h: 1080 },
+];
 
 export default function ImageResizerPage() {
   const { t, locale } = useLocale();
 
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageSrc, setImageSrc] = useState<string>("");
-  const [origWidth, setOrigWidth] = useState<number>(0);
-  const [origHeight, setOrigHeight] = useState<number>(0);
-  const [origSize, setOrigSize] = useState<number>(0);
-
+  const [images, setImages] = useState<ResizerImageItem[]>([]);
   const [targetWidth, setTargetWidth] = useState<number>(0);
   const [targetHeight, setTargetHeight] = useState<number>(0);
   const [lockAspect, setLockAspect] = useState<boolean>(true);
+  const [activePercent, setActivePercent] = useState<number | null>(null);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("image/jpeg");
   const [quality, setQuality] = useState<number>(90);
 
-  const [resizedBlob, setResizedBlob] = useState<Blob | null>(null);
-  const [resizedDataUrl, setResizedDataUrl] = useState<string>("");
-  const [resizedSize, setResizedSize] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const addMoreInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleFile = useCallback((file: File) => {
-    if (!file.type.startsWith("image/")) return;
+  const firstImage = images[0] || null;
+  const origWidth = firstImage?.origWidth ?? 0;
+  const origHeight = firstImage?.origHeight ?? 0;
 
-    setImageFile(file);
-    setOrigSize(file.size);
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const src = e.target?.result as string;
-      setImageSrc(src);
-
-      const img = new Image();
-      img.onload = () => {
-        setOrigWidth(img.naturalWidth);
-        setOrigHeight(img.naturalHeight);
-        setTargetWidth(img.naturalWidth);
-        setTargetHeight(img.naturalHeight);
+  const readImageFile = (file: File): Promise<ResizerImageItem | null> => {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith("image/")) {
+        resolve(null);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const src = (e.target?.result as string) || "";
+        const img = new Image();
+        img.onload = () => {
+          resolve({
+            id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            file,
+            name: file.name || "image",
+            src,
+            origWidth: img.naturalWidth,
+            origHeight: img.naturalHeight,
+            origSize: file.size,
+            targetWidth: img.naturalWidth,
+            targetHeight: img.naturalHeight,
+            resizedBlob: null,
+            resizedUrl: "",
+            resizedSize: 0,
+          });
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
       };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFiles = useCallback(async (fileList: FileList | File[], append = false) => {
+    const raw = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    if (raw.length === 0) return;
+
+    const loaded = (await Promise.all(raw.map(readImageFile))).filter(
+      (item): item is ResizerImageItem => item !== null
+    );
+    if (loaded.length === 0) return;
+
+    setImages((prev) => {
+      const next = append ? [...prev, ...loaded] : loaded;
+      if (!append || prev.length === 0) {
+        setTargetWidth(next[0].origWidth);
+        setTargetHeight(next[0].origHeight);
+        setActivePercent(null);
+      }
+      return next;
+    });
   }, []);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -80,12 +135,13 @@ export default function ImageResizerPage() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFiles(e.dataTransfer.files, images.length > 0);
     }
   };
 
   const handleWidthChange = (val: number) => {
+    setActivePercent(null);
     setTargetWidth(val);
     if (lockAspect && origWidth > 0 && origHeight > 0) {
       const ratio = origHeight / origWidth;
@@ -94,6 +150,7 @@ export default function ImageResizerPage() {
   };
 
   const handleHeightChange = (val: number) => {
+    setActivePercent(null);
     setTargetHeight(val);
     if (lockAspect && origWidth > 0 && origHeight > 0) {
       const ratio = origWidth / origHeight;
@@ -103,68 +160,111 @@ export default function ImageResizerPage() {
 
   const applyPercent = (pct: number) => {
     if (origWidth === 0 || origHeight === 0) return;
-    const w = Math.round((origWidth * pct) / 100);
-    const h = Math.round((origHeight * pct) / 100);
+    setActivePercent(pct);
+    setTargetWidth(Math.max(1, Math.round((origWidth * pct) / 100)));
+    setTargetHeight(Math.max(1, Math.round((origHeight * pct) / 100)));
+  };
+
+  const applyPrintPreset = (w: number, h: number) => {
+    setActivePercent(null);
+    setLockAspect(false);
     setTargetWidth(w);
     setTargetHeight(h);
   };
 
   useEffect(() => {
-    if (!imageSrc || targetWidth <= 0 || targetHeight <= 0) return;
+    if (images.length === 0 || targetWidth <= 0 || targetHeight <= 0) return;
 
+    let cancelled = false;
     setIsProcessing(true);
-    const timer = setTimeout(() => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = canvasRef.current || document.createElement("canvas");
-        canvas.width = targetWidth;
-        canvas.height = targetHeight;
 
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
+    const timer = setTimeout(async () => {
+      const canvas = canvasRef.current || document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        if (!cancelled) setIsProcessing(false);
+        return;
+      }
 
-          if (outputFormat === "image/jpeg") {
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, targetWidth, targetHeight);
-          }
+      const qVal = quality / 100;
+      const updatedItems: ResizerImageItem[] = [];
 
-          ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+      for (const item of images) {
+        if (cancelled) break;
 
-          const qVal = quality / 100;
-          canvas.toBlob(
-            (blob) => {
-              if (blob) {
-                setResizedBlob(blob);
-                setResizedSize(blob.size);
-                const newUrl = URL.createObjectURL(blob);
-                setResizedDataUrl(newUrl);
-              }
-              setIsProcessing(false);
-            },
-            outputFormat,
-            qVal
-          );
+        let itemW = targetWidth;
+        let itemH = targetHeight;
+
+        if (activePercent !== null) {
+          itemW = Math.max(1, Math.round((item.origWidth * activePercent) / 100));
+          itemH = Math.max(1, Math.round((item.origHeight * activePercent) / 100));
+        } else if (lockAspect && item.origWidth > 0 && item.origHeight > 0) {
+          itemW = Math.max(1, targetWidth);
+          itemH = Math.max(1, Math.round(itemW * (item.origHeight / item.origWidth)));
         }
-      };
-      img.src = imageSrc;
+
+        const blob = await new Promise<Blob | null>((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            canvas.width = itemW;
+            canvas.height = itemH;
+            ctx.clearRect(0, 0, itemW, itemH);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+
+            if (outputFormat === "image/jpeg") {
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, itemW, itemH);
+            }
+            ctx.drawImage(img, 0, 0, itemW, itemH);
+            canvas.toBlob((b) => resolve(b), outputFormat, qVal);
+          };
+          img.onerror = () => resolve(null);
+          img.src = item.src;
+        });
+
+        if (item.resizedUrl) {
+          try {
+            URL.revokeObjectURL(item.resizedUrl);
+          } catch {}
+        }
+
+        updatedItems.push({
+          ...item,
+          targetWidth: itemW,
+          targetHeight: itemH,
+          resizedBlob: blob,
+          resizedUrl: blob ? URL.createObjectURL(blob) : "",
+          resizedSize: blob ? blob.size : 0,
+        });
+      }
+
+      if (!cancelled) {
+        setImages(updatedItems);
+        setIsProcessing(false);
+      }
     }, 150);
 
-    return () => clearTimeout(timer);
-  }, [imageSrc, targetWidth, targetHeight, outputFormat, quality]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [images.map((i) => i.id).join(","), targetWidth, targetHeight, lockAspect, activePercent, outputFormat, quality]);
 
-  const handleDownload = () => {
-    if (!resizedBlob || !imageFile) return;
-
+  const getResizedFilename = (item: ResizerImageItem) => {
     const ext = outputFormat === "image/png" ? "png" : outputFormat === "image/jpeg" ? "jpg" : "webp";
-    const rawName = imageFile.name || "image";
+    const rawName = item.name || "image";
     const lastDotIndex = rawName.lastIndexOf(".");
     const nameWithoutExt = lastDotIndex > 0 ? rawName.substring(0, lastDotIndex) : rawName;
-    const filename = `${nameWithoutExt}_resized_${targetWidth}x${targetHeight}.${ext}`;
+    return `${nameWithoutExt}_resized_${item.targetWidth}x${item.targetHeight}.${ext}`;
+  };
 
+  const handleDownloadSingle = (item: ResizerImageItem) => {
+    if (!item.resizedBlob || !item.resizedUrl) return;
+    const filename = getResizedFilename(item);
     const link = document.createElement("a");
-    link.href = resizedDataUrl;
+    link.href = item.resizedUrl;
     link.setAttribute("download", filename);
     link.download = filename;
     document.body.appendChild(link);
@@ -172,18 +272,73 @@ export default function ImageResizerPage() {
     document.body.removeChild(link);
   };
 
+  const handleDownloadAllZip = async () => {
+    const readyItems = images.filter((i) => i.resizedBlob);
+    if (readyItems.length === 0) return;
+
+    const usedNames = new Map<string, number>();
+    const filesForZip = await Promise.all(
+      readyItems.map(async (item) => {
+        const baseFilename = getResizedFilename(item);
+        const count = usedNames.get(baseFilename) || 0;
+        usedNames.set(baseFilename, count + 1);
+        let finalName = baseFilename;
+        if (count > 0) {
+          const dotIdx = baseFilename.lastIndexOf(".");
+          finalName =
+            dotIdx > 0
+              ? `${baseFilename.slice(0, dotIdx)}_${count + 1}${baseFilename.slice(dotIdx)}`
+              : `${baseFilename}_${count + 1}`;
+        }
+        const buf = await item.resizedBlob!.arrayBuffer();
+        return { name: finalName, buffer: new Uint8Array(buf) };
+      })
+    );
+
+    const zipBytes = createZip(filesForZip);
+    const zipBlob = new Blob([zipBytes.buffer as ArrayBuffer], { type: "application/zip" });
+    const zipUrl = URL.createObjectURL(zipBlob);
+    const link = document.createElement("a");
+    link.href = zipUrl;
+    link.setAttribute("download", "resized_images.zip");
+    link.download = "resized_images.zip";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(zipUrl), 10000);
+  };
+
+  const removeImage = (id: string) => {
+    setImages((prev) => {
+      const target = prev.find((i) => i.id === id);
+      if (target?.resizedUrl) {
+        try {
+          URL.revokeObjectURL(target.resizedUrl);
+        } catch {}
+      }
+      const next = prev.filter((i) => i.id !== id);
+      if (next.length > 0 && prev[0]?.id === id) {
+        setTargetWidth(next[0].origWidth);
+        setTargetHeight(next[0].origHeight);
+      }
+      return next;
+    });
+  };
+
   const handleReset = () => {
-    setImageFile(null);
-    setImageSrc("");
-    setOrigWidth(0);
-    setOrigHeight(0);
-    setOrigSize(0);
+    images.forEach((item) => {
+      if (item.resizedUrl) {
+        try {
+          URL.revokeObjectURL(item.resizedUrl);
+        } catch {}
+      }
+    });
+    setImages([]);
     setTargetWidth(0);
     setTargetHeight(0);
-    setResizedBlob(null);
-    setResizedDataUrl("");
-    setResizedSize(0);
+    setActivePercent(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (addMoreInputRef.current) addMoreInputRef.current.value = "";
   };
 
   const formatBytes = (bytes: number): string => {
@@ -254,7 +409,7 @@ export default function ImageResizerPage() {
 
         {/* ── Main Resizer Workspace ───────────────────── */}
         <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px" }}>
-          {!imageFile ? (
+          {images.length === 0 ? (
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
@@ -277,8 +432,9 @@ export default function ImageResizerPage() {
               <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 accept="image/png, image/jpeg, image/webp, image/gif, image/svg+xml, image/bmp"
-                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+                onChange={(e) => e.target.files && e.target.files.length > 0 && handleFiles(e.target.files)}
                 style={{ display: "none" }}
               />
 
@@ -302,101 +458,241 @@ export default function ImageResizerPage() {
                   {t("imageResizer.dropPrompt")}
                 </p>
                 <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                  {t("imageResizer.dropDesc")}
+                  {locale === "ko"
+                    ? "여러 장을 한 번에 올려 일괄 리사이즈(ZIP 다운로드)도 가능합니다."
+                    : t("imageResizer.dropDesc")}
                 </p>
               </div>
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "24px" }} className="workspace-grid">
               <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }} className="preview-grid">
-                  <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)" }}>
-                        {t("imageResizer.original")}
-                      </span>
-                      <span style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px", background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
-                        {origWidth} × {origHeight} px
-                      </span>
-                    </div>
+                <input
+                  ref={addMoreInputRef}
+                  type="file"
+                  multiple
+                  accept="image/png, image/jpeg, image/webp, image/gif, image/svg+xml, image/bmp"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      handleFiles(e.target.files, true);
+                      e.target.value = "";
+                    }
+                  }}
+                  style={{ display: "none" }}
+                />
 
-                    <div style={{ width: "100%", height: "260px", borderRadius: "10px", overflow: "hidden", background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={imageSrc}
-                        alt="Original preview"
-                        style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
-                      />
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "var(--text-muted)" }}>
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "180px" }}>
-                        {imageFile.name}
-                      </span>
-                      <span style={{ fontWeight: 600 }}>{formatBytes(origSize)}</span>
-                    </div>
-                  </div>
-
-                  <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <span className="tool-accent-title" style={{ fontSize: "13px", fontWeight: 700 }}>
-                        {t("imageResizer.resized")}
-                      </span>
-                      <span className="resizer-pill-badge" style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px" }}>
-                        {targetWidth} × {targetHeight} px
-                      </span>
-                    </div>
-
-                    <div style={{ width: "100%", height: "260px", borderRadius: "10px", overflow: "hidden", background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                      {resizedDataUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={resizedDataUrl}
-                          alt="Resized preview"
-                          style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", opacity: isProcessing ? 0.5 : 1, transition: "opacity 0.15s" }}
-                        />
-                      ) : (
-                        <div style={{ fontSize: "13px", color: "var(--text-muted)" }}>{t("imageResizer.rendering")}</div>
-                      )}
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "var(--text-muted)" }}>
-                      <span>
-                        {t("imageResizer.sizeLabel")}: <strong style={{ color: "var(--text-primary)" }}>{formatBytes(resizedSize)}</strong>
-                      </span>
-                      {origSize > 0 && resizedSize > 0 && (
-                        <span className={resizedSize < origSize ? "size-delta-good" : "size-delta-warn"} style={{ fontWeight: 700 }}>
-                          {resizedSize < origSize ? `-${Math.round((1 - resizedSize / origSize) * 100)}%` : `+${Math.round((resizedSize / origSize - 1) * 100)}%`}
+                {images.length === 1 && firstImage ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }} className="preview-grid">
+                    <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)" }}>
+                          {t("imageResizer.original")}
                         </span>
-                      )}
+                        <span style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px", background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                          {firstImage.origWidth} × {firstImage.origHeight} px
+                        </span>
+                      </div>
+
+                      <div style={{ width: "100%", height: "260px", borderRadius: "10px", overflow: "hidden", background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={firstImage.src}
+                          alt="Original preview"
+                          style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                        />
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "180px" }}>
+                          {firstImage.name}
+                        </span>
+                        <span style={{ fontWeight: 600 }}>{formatBytes(firstImage.origSize)}</span>
+                      </div>
+                    </div>
+
+                    <div className="glass-card" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <span className="tool-accent-title" style={{ fontSize: "13px", fontWeight: 700 }}>
+                          {t("imageResizer.resized")}
+                        </span>
+                        <span className="resizer-pill-badge" style={{ fontSize: "11px", fontWeight: 600, padding: "3px 8px", borderRadius: "6px" }}>
+                          {firstImage.targetWidth} × {firstImage.targetHeight} px
+                        </span>
+                      </div>
+
+                      <div style={{ width: "100%", height: "260px", borderRadius: "10px", overflow: "hidden", background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                        {firstImage.resizedUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={firstImage.resizedUrl}
+                            alt="Resized preview"
+                            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", opacity: isProcessing ? 0.5 : 1, transition: "opacity 0.15s" }}
+                          />
+                        ) : (
+                          <div style={{ fontSize: "13px", color: "var(--text-muted)" }}>{t("imageResizer.rendering")}</div>
+                        )}
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                        <span>
+                          {t("imageResizer.sizeLabel")}: <strong style={{ color: "var(--text-primary)" }}>{formatBytes(firstImage.resizedSize)}</strong>
+                        </span>
+                        {firstImage.origSize > 0 && firstImage.resizedSize > 0 && (
+                          <span className={firstImage.resizedSize < firstImage.origSize ? "size-delta-good" : "size-delta-warn"} style={{ fontWeight: 700 }}>
+                            {firstImage.resizedSize < firstImage.origSize
+                              ? `-${Math.round((1 - firstImage.resizedSize / firstImage.origSize) * 100)}%`
+                              : `+${Math.round((firstImage.resizedSize / firstImage.origSize - 1) * 100)}%`}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div className="glass-card" style={{ padding: "14px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+                      <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)" }}>
+                        {locale === "ko"
+                          ? `일괄 리사이즈 대기열 (${images.length}장)`
+                          : `Batch Resize Queue (${images.length} images)`}
+                      </span>
+                      <span style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
+                        {isProcessing
+                          ? t("imageResizer.rendering")
+                          : locale === "ko"
+                          ? "우측 설정이 모든 이미지에 일괄 적용됩니다."
+                          : "Settings on the right apply to all images."}
+                      </span>
+                    </div>
 
-                <div style={{ display: "flex", gap: "12px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "14px" }}>
+                      {images.map((item) => (
+                        <div key={item.id} className="glass-card" style={{ padding: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                            <div style={{ width: "56px", height: "56px", borderRadius: "8px", overflow: "hidden", background: "rgba(0,0,0,0.2)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={item.resizedUrl || item.src} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={item.name}>
+                                {item.name}
+                              </div>
+                              <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "2px" }}>
+                                {item.origWidth}×{item.origHeight} →{" "}
+                                <strong className="tool-accent-title">{item.targetWidth}×{item.targetHeight}px</strong>
+                              </div>
+                              <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "2px", display: "flex", gap: "6px" }}>
+                                <span>{formatBytes(item.origSize)} → {formatBytes(item.resizedSize)}</span>
+                                {item.origSize > 0 && item.resizedSize > 0 && (
+                                  <span className={item.resizedSize < item.origSize ? "size-delta-good" : "size-delta-warn"} style={{ fontWeight: 700 }}>
+                                    {item.resizedSize < item.origSize
+                                      ? `-${Math.round((1 - item.resizedSize / item.origSize) * 100)}%`
+                                      : `+${Math.round((item.resizedSize / item.origSize - 1) * 100)}%`}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            <button
+                              onClick={() => handleDownloadSingle(item)}
+                              disabled={!item.resizedBlob || isProcessing}
+                              className="resizer-fmt-btn is-active"
+                              style={{ flex: 1, height: "32px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
+                            >
+                              <Download size={13} />
+                              {locale === "ko" ? "저장" : "Save"}
+                            </button>
+                            <button
+                              onClick={() => removeImage(item.id)}
+                              aria-label={locale === "ko" ? "이미지 삭제" : "Remove image"}
+                              style={{ width: "32px", height: "32px", borderRadius: "6px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                  {images.length === 1 && firstImage ? (
+                    <button
+                      onClick={() => handleDownloadSingle(firstImage)}
+                      disabled={!firstImage.resizedBlob || isProcessing}
+                      style={{
+                        flex: 1,
+                        minWidth: "200px",
+                        height: "46px",
+                        borderRadius: "10px",
+                        background: "linear-gradient(135deg, #4f46e5, #5b21b6)",
+                        color: "white",
+                        border: "none",
+                        fontWeight: 700,
+                        fontSize: "14.5px",
+                        cursor: firstImage.resizedBlob && !isProcessing ? "pointer" : "not-allowed",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        boxShadow: "0 4px 14px rgba(99,102,241,0.3)",
+                        opacity: firstImage.resizedBlob && !isProcessing ? 1 : 0.6,
+                      }}
+                    >
+                      <Download size={17} />
+                      {t("imageResizer.download")}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleDownloadAllZip}
+                      disabled={isProcessing || images.every((i) => !i.resizedBlob)}
+                      style={{
+                        flex: 1,
+                        minWidth: "220px",
+                        height: "46px",
+                        borderRadius: "10px",
+                        background: "linear-gradient(135deg, #4f46e5, #5b21b6)",
+                        color: "white",
+                        border: "none",
+                        fontWeight: 700,
+                        fontSize: "14.5px",
+                        cursor: isProcessing ? "not-allowed" : "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        boxShadow: "0 4px 14px rgba(99,102,241,0.3)",
+                        opacity: isProcessing ? 0.6 : 1,
+                      }}
+                    >
+                      <Archive size={17} />
+                      {locale === "ko"
+                        ? `전체 일괄 다운로드 (${images.length}장 ZIP)`
+                        : `Download All (${images.length} ZIP)`}
+                    </button>
+                  )}
+
                   <button
-                    onClick={handleDownload}
-                    disabled={!resizedBlob || isProcessing}
+                    onClick={() => addMoreInputRef.current?.click()}
                     style={{
-                      flex: 1,
                       height: "46px",
+                      padding: "0 16px",
                       borderRadius: "10px",
-                      background: "linear-gradient(135deg, #4f46e5, #5b21b6)",
-                      color: "white",
-                      border: "none",
-                      fontWeight: 700,
-                      fontSize: "14.5px",
-                      cursor: resizedBlob && !isProcessing ? "pointer" : "not-allowed",
+                      background: "rgba(99,102,241,0.12)",
+                      border: "1px solid rgba(99,102,241,0.3)",
+                      color: "var(--text-primary)",
+                      fontWeight: 600,
+                      fontSize: "14px",
+                      cursor: "pointer",
                       display: "flex",
                       alignItems: "center",
-                      justifyContent: "center",
-                      gap: "8px",
-                      boxShadow: "0 4px 14px rgba(99,102,241,0.3)",
-                      opacity: resizedBlob && !isProcessing ? 1 : 0.6,
+                      gap: "6px",
                     }}
                   >
-                    <Download size={17} />
-                    {t("imageResizer.download")}
+                    <Plus size={15} />
+                    {locale === "ko" ? "이미지 추가" : "Add Images"}
                   </button>
 
                   <button
@@ -517,23 +813,51 @@ export default function ImageResizerPage() {
                       <button
                         key={pct}
                         onClick={() => applyPercent(pct)}
+                        className={`resizer-fmt-btn ${activePercent === pct ? "is-active" : ""}`}
                         style={{
                           height: "32px",
                           borderRadius: "6px",
-                          background: "rgba(255,255,255,0.05)",
-                          border: "1px solid var(--border-subtle)",
-                          color: "var(--text-primary)",
                           fontSize: "12px",
                           fontWeight: 600,
                           cursor: "pointer",
                           transition: "all 0.15s",
                         }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = "#818cf8"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-subtle)"; }}
                       >
                         {pct}%
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)", display: "block", marginBottom: "8px" }}>
+                    {locale === "ko" ? "인쇄 · 표준 규격 프리셋" : "Print & Standard Presets"}
+                  </label>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "6px" }}>
+                    {PRINT_PRESETS.map((preset) => {
+                      const isActive = !activePercent && targetWidth === preset.w && targetHeight === preset.h;
+                      return (
+                        <button
+                          key={preset.id}
+                          onClick={() => applyPrintPreset(preset.w, preset.h)}
+                          className={`resizer-fmt-btn ${isActive ? "is-active" : ""}`}
+                          style={{
+                            padding: "6px 8px",
+                            borderRadius: "6px",
+                            fontSize: "11.5px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            textAlign: "left",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "1px",
+                          }}
+                        >
+                          <span>{preset.label}</span>
+                          <span style={{ fontSize: "10.5px", opacity: 0.75 }}>{preset.sub} px</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

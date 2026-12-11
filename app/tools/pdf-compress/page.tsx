@@ -155,6 +155,18 @@ export default function PdfCompressPage() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleDownload = () => {
+    if (!compressedResult) return;
+    const name = outputFilename.endsWith(".pdf") ? outputFilename : `${outputFilename}.pdf`;
+    const link = document.createElement("a");
+    link.href = compressedResult.url;
+    link.setAttribute("download", name);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // Execute Compression (High / Recommended image re-encoding or Low lossless optimization)
   const handleCompress = async () => {
     if (!pdfFile) return;
@@ -598,7 +610,10 @@ export default function PdfCompressPage() {
                   <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                     {/* Recommended Level */}
                     <div
-                      onClick={() => setLevel("recommended")}
+                      onClick={() => {
+                        setLevel("recommended");
+                        setCompressedResult(null);
+                      }}
                       style={{
                         padding: "16px",
                         borderRadius: "12px",
@@ -638,7 +653,10 @@ export default function PdfCompressPage() {
 
                     {/* High Level */}
                     <div
-                      onClick={() => setLevel("high")}
+                      onClick={() => {
+                        setLevel("high");
+                        setCompressedResult(null);
+                      }}
                       style={{
                         padding: "16px",
                         borderRadius: "12px",
@@ -678,7 +696,10 @@ export default function PdfCompressPage() {
 
                     {/* Low Level */}
                     <div
-                      onClick={() => setLevel("low")}
+                      onClick={() => {
+                        setLevel("low");
+                        setCompressedResult(null);
+                      }}
                       style={{
                         padding: "16px",
                         borderRadius: "12px",
@@ -831,29 +852,53 @@ export default function PdfCompressPage() {
 
                 {/* Actions */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                  <button
-                    onClick={handleCompress}
-                    disabled={isCompressing}
-                    style={{
-                      height: "46px",
-                      borderRadius: "10px",
-                      background: "linear-gradient(135deg, #b91c1c, #dc2626)",
-                      color: "white",
-                      border: "none",
-                      fontWeight: 700,
-                      fontSize: "14.5px",
-                      cursor: isCompressing ? "not-allowed" : "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "8px",
-                      boxShadow: "0 4px 14px rgba(239,68,68,0.3)",
-                      opacity: isCompressing ? 0.7 : 1,
-                    }}
-                  >
-                    {isCompressing ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
-                    {isCompressing ? t("pdfCompress.compressing") : t("pdfCompress.compressBtn")}
-                  </button>
+                  {compressedResult && !isCompressing ? (
+                    <button
+                      onClick={handleDownload}
+                      style={{
+                        height: "46px",
+                        borderRadius: "10px",
+                        background: "linear-gradient(135deg, #15803d, #16a34a)",
+                        color: "white",
+                        border: "none",
+                        fontWeight: 700,
+                        fontSize: "14.5px",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        boxShadow: "0 4px 14px rgba(22,163,74,0.3)",
+                      }}
+                    >
+                      <Download size={17} />
+                      {t("pdfCompress.download")}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleCompress}
+                      disabled={isCompressing}
+                      style={{
+                        height: "46px",
+                        borderRadius: "10px",
+                        background: "linear-gradient(135deg, #b91c1c, #dc2626)",
+                        color: "white",
+                        border: "none",
+                        fontWeight: 700,
+                        fontSize: "14.5px",
+                        cursor: isCompressing ? "not-allowed" : "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        boxShadow: "0 4px 14px rgba(239,68,68,0.3)",
+                        opacity: isCompressing ? 0.7 : 1,
+                      }}
+                    >
+                      {isCompressing ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
+                      {isCompressing ? t("pdfCompress.compressing") : t("pdfCompress.compressBtn")}
+                    </button>
+                  )}
 
                   <button
                     onClick={handleReset}
@@ -863,7 +908,7 @@ export default function PdfCompressPage() {
                       borderRadius: "8px",
                       background: "rgba(255,255,255,0.06)",
                       border: "1px solid var(--border-subtle)",
-                      color: "var(--text-muted)",
+                      color: "var(--text-secondary)",
                       fontWeight: 600,
                       fontSize: "13px",
                       cursor: isCompressing ? "not-allowed" : "pointer",
@@ -874,7 +919,11 @@ export default function PdfCompressPage() {
                     }}
                   >
                     <RotateCcw size={14} />
-                    {t("pdfCompress.reset")}
+                    {compressedResult
+                      ? locale === "ko"
+                        ? "다른 파일로 다시 압축"
+                        : t("pdfCompress.reset")
+                      : t("pdfCompress.reset")}
                   </button>
                 </div>
               </div>

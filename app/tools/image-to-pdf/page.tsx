@@ -63,6 +63,10 @@ const I18N = {
     pageA4: "A4 표준 (210 × 297 mm)",
     pageLetter: "Letter 표준 (8.5 × 11 in)",
     pageFit: "이미지 맞춤 (Fit to Image)",
+    fitNoteDpi: "96 DPI 기준 (1px = 0.75pt)으로 원본 해상도에 맞춰 페이지 크기가 결정됩니다.",
+    fitNotePrint: "인쇄용 표준 규격이 필요하면 A4 옵션을 선택하세요.",
+    fitExpectedSingle: "예상 결과 페이지 크기",
+    fitExpectedFirst: "첫 페이지 예상 크기",
     orientation: "용지 방향",
     orientAuto: "자동 (이미지 비율에 맞춤)",
     orientPortrait: "세로 (Portrait)",
@@ -112,6 +116,10 @@ const I18N = {
     pageA4: "A4 Standard (210 × 297 mm)",
     pageLetter: "Letter Standard (8.5 × 11 in)",
     pageFit: "Fit to Image Dimension",
+    fitNoteDpi: "Calculated at 96 DPI (1px = 0.75pt) matching each image's pixel dimensions.",
+    fitNotePrint: "Select the A4 option if you need a standard print paper size.",
+    fitExpectedSingle: "Expected page size",
+    fitExpectedFirst: "First page expected size",
     orientation: "Orientation",
     orientAuto: "Auto (Match image ratio)",
     orientPortrait: "Portrait (Vertical)",
@@ -161,6 +169,10 @@ const I18N = {
     pageA4: "A4 標準 (210 × 297 mm)",
     pageLetter: "Letter (8.5 × 11 in)",
     pageFit: "画像サイズに合わせる (Fit)",
+    fitNoteDpi: "96 DPI基準（1px = 0.75pt）で画像のピクセルサイズに合わせてページサイズが設定されます。",
+    fitNotePrint: "印刷用の標準規格が必要な場合は A4 オプションを選択してください。",
+    fitExpectedSingle: "予想ページサイズ",
+    fitExpectedFirst: "1ページ目の予想サイズ",
     orientation: "用紙の向き",
     orientAuto: "自動 (画像比率に連動)",
     orientPortrait: "縦向き (Portrait)",
@@ -210,6 +222,10 @@ const I18N = {
     pageA4: "A4 Estándar (210 × 297 mm)",
     pageLetter: "Carta Estándar (8.5 × 11 in)",
     pageFit: "Ajustar a Imagen (Fit)",
+    fitNoteDpi: "Calculado a 96 DPI (1px = 0.75pt) según las dimensiones originales de la imagen.",
+    fitNotePrint: "Si necesitas un formato estándar de impresión, selecciona la opción A4.",
+    fitExpectedSingle: "Tamaño de página estimado",
+    fitExpectedFirst: "Tamaño estimado (1.ª pág.)",
     orientation: "Orientación",
     orientAuto: "Automática (Según proporción)",
     orientPortrait: "Vertical (Portrait)",
@@ -259,6 +275,10 @@ const I18N = {
     pageA4: "A4 标准 (210 × 297 mm)",
     pageLetter: "Letter 信纸 (8.5 × 11 in)",
     pageFit: "贴合图片原始尺寸 (Fit)",
+    fitNoteDpi: "按 96 DPI（1px = 0.75pt）根据图片像素尺寸生成页面大小。",
+    fitNotePrint: "如需标准打印规格，请选择 A4 选项。",
+    fitExpectedSingle: "预计页面尺寸",
+    fitExpectedFirst: "首页预计尺寸",
     orientation: "纸张方向",
     orientAuto: "自动适应 (按图片宽高比)",
     orientPortrait: "纵向 (Portrait)",
@@ -308,6 +328,10 @@ const I18N = {
     pageA4: "A4 Standard (210 × 297 mm)",
     pageLetter: "Lettre Standard (8.5 × 11 in)",
     pageFit: "Ajuster à l'image (Fit)",
+    fitNoteDpi: "Calculé à 96 DPI (1px = 0.75pt) selon les dimensions en pixels de chaque image.",
+    fitNotePrint: "Sélectionnez l'option A4 si vous avez besoin d'un format d'impression standard.",
+    fitExpectedSingle: "Taille de page estimée",
+    fitExpectedFirst: "Taille estimée (1re page)",
     orientation: "Orientation",
     orientAuto: "Automatique (Selon ratio)",
     orientPortrait: "Portrait (Vertical)",
@@ -487,6 +511,8 @@ export default function ImageToPdfPage() {
   };
 
   const totalImageSize = images.reduce((acc, cur) => acc + cur.size, 0);
+  const marginPtPreview = margin === "none" ? 0 : margin === "small" ? 20 : 40;
+  const calcFitMm = (px: number) => (((px * 0.75 + marginPtPreview * 2) * 25.4) / 72).toFixed(1);
 
   // Convert image to JPEG/PNG bytes via canvas
   const processImageToBytes = async (
@@ -948,10 +974,18 @@ export default function ImageToPdfPage() {
                       >
                         {item.name}
                       </div>
-                      <div style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", gap: "8px" }}>
+                      <div style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", gap: "8px", flexWrap: "wrap" }}>
                         <span>{item.width} × {item.height}px</span>
                         <span>•</span>
                         <span>{formatSize(item.size)}</span>
+                        {pageSize === "fit" && (
+                          <>
+                            <span>•</span>
+                            <span style={{ color: "var(--accent-primary)", fontWeight: 600 }}>
+                              {calcFitMm(item.width)} × {calcFitMm(item.height)} mm
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -1061,6 +1095,31 @@ export default function ImageToPdfPage() {
                       <option value="letter">{txt.pageLetter}</option>
                       <option value="fit">{txt.pageFit}</option>
                     </select>
+                    {pageSize === "fit" && (
+                      <div
+                        style={{
+                          marginTop: "8px",
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          background: "rgba(99, 102, 241, 0.08)",
+                          border: "1px solid rgba(99, 102, 241, 0.25)",
+                          fontSize: "12px",
+                          lineHeight: 1.5,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {images.length > 0 && (
+                          <div style={{ fontWeight: 700, color: "var(--text-primary)", marginBottom: "2px" }}>
+                            {images.length === 1 ? txt.fitExpectedSingle : txt.fitExpectedFirst}:{" "}
+                            {calcFitMm(images[0].width)} × {calcFitMm(images[0].height)} mm ({images[0].width} × {images[0].height}px)
+                          </div>
+                        )}
+                        <div>{txt.fitNoteDpi}</div>
+                        <div style={{ fontWeight: 600, color: "var(--accent-primary)", marginTop: "2px" }}>
+                          {txt.fitNotePrint}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Orientation */}
